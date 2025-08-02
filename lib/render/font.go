@@ -24,7 +24,7 @@ func NewFont(file string, size int) (*Font, error) {
 	}, nil
 }
 
-func (f *Font) RenderTexture(text string, color *common.Color) (*sdl.Surface, error) {
+func (f *Font) RenderTexture(text string, color common.Color) (*sdl.Surface, error) {
 	surface, err := f.Font.RenderUTF8Blended(text, color.ToSDL())
 	if err != nil {
 		return nil, err

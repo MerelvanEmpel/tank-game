@@ -15,7 +15,7 @@ const (
 	windowW = 1600
 	windowH = 900
 
-	frameMinSleep = 10 * time.Millisecond
+	frameMinSleep = time.Second / 100
 
 	debug = true
 )
@@ -26,10 +26,11 @@ type Main struct {
 
 	Running bool
 
-	Viewport common.Rect
-
 	Frame      uint64
 	FrameTimer *Timer
+
+	InputManager  *InputManager
+	RenderManager *RenderManager
 
 	Font *render.Font
 }
@@ -39,7 +40,8 @@ func NewMain() *Main {
 		Running:    true,
 		FrameTimer: NewTimer(),
 
-		Viewport: common.NewRect(0, 0, windowW, windowH),
+		InputManager:  NewInputManager(),
+		RenderManager: NewRenderManager(),
 	}
 }
 
@@ -48,53 +50,42 @@ func (m *Main) Run() error {
 
 	err = sdl.Init(sdl.INIT_EVERYTHING)
 	if err != nil {
-		return err
+		return fmt.Errorf("sdl init failed: %w", err)
 	}
 	defer sdl.Quit()
 
 	err = ttf.Init()
 	if err != nil {
-		return fmt.Errorf("error while initializing sdl2_ttf: %s", err)
+		return fmt.Errorf("error while initializing sdl2_ttf: %w", err)
 	}
 	defer ttf.Quit()
 
-	_ = sdl.GLSetAttribute(sdl.GL_CONTEXT_MAJOR_VERSION, 3)
-	_ = sdl.GLSetAttribute(sdl.GL_CONTEXT_MINOR_VERSION, 3)
-	_ = sdl.GLSetAttribute(sdl.GL_CONTEXT_PROFILE_MASK, sdl.GL_CONTEXT_PROFILE_CORE)
-
-	_ = sdl.GLSetAttribute(sdl.GL_MULTISAMPLESAMPLES, 4)
-	_ = sdl.GLSetAttribute(sdl.GL_DOUBLEBUFFER, 1)
-
-	m.Window, m.Renderer, err = sdl.CreateWindowAndRenderer(windowW, windowH, sdl.WINDOW_OPENGL|sdl.WINDOW_RESIZABLE)
-	//m.Window, err = sdl.CreateWindow(windowTitle, 0, 0, windowW, windowH, sdl.WINDOW_OPENGL|sdl.WINDOW_RESIZABLE)
+	m.Window, m.Renderer, err = sdl.CreateWindowAndRenderer(windowW, windowH, sdl.WINDOW_RESIZABLE)
 	if err != nil {
 		return fmt.Errorf("could not create window: %w", err)
 	}
 	defer m.Window.Destroy()
-
-	//m.Renderer, err = sdl.CreateRenderer(m.Window, 0, sdl.RENDERER_ACCELERATED)
-	//if err != nil {
-	//	return fmt.Errorf("could not create renderer: %w", err)
-	//}
-
-	//_, err = m.Window.GetSurface()
-	//if err != nil {
-	//	return fmt.Errorf("could not get surface: %w", err)
-	//}
-
-	//m.Renderer, err = sdl.CreateSoftwareRenderer(windowSurface)
-	//if err != nil {
-	//	return err
-	//}
 	defer m.Renderer.Destroy()
 
-	//m.Window.SetTitle(windowTitle)
+	m.Window.SetTitle(windowTitle)
 
-	m.Font, err = render.NewFont("res/font/Hack-Regular.ttf", 14)
+	m.Font, err = render.NewFont("res/font/Hack-Regular.ttf", 24)
 	if err != nil {
-		return fmt.Errorf("unable to load font")
+		return fmt.Errorf("unable to load font: %w", err)
 	}
 	defer m.Font.Close()
+
+	m.InputManager.AddHandler(NewQuitInputHandler(m.quit))
+	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.K_ESCAPE, m.quit))
+	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.K_F11, m.toggleFullscreen))
+
+	if debug {
+		m.RenderManager.AddRenderer(NewFPSRenderer(m.Font, common.NewColorWhite()))
+	}
+
+	m.RenderManager.AddRenderer(NewTankRenderer(100, 100, common.NewColor(1, 0, 0, 1)))
+	m.RenderManager.AddRenderer(NewTankRenderer(200, 100, common.NewColor(0, 1, 0, 1)))
+	m.RenderManager.AddRenderer(NewTankRenderer(300, 100, common.NewColor(0, 0, 1, 1)))
 
 	return m.mainLoop()
 }
@@ -102,71 +93,56 @@ func (m *Main) Run() error {
 func (m *Main) mainLoop() error {
 	var err error
 
-	colorWhite := common.NewColorWhite()
-	hallo, err := m.Font.RenderTexture("defer hallo.Free()", &colorWhite)
-	if err != nil {
-		return err
-	}
-	defer hallo.Free()
-
-	halloTexture, err := m.Renderer.CreateTextureFromSurface(hallo)
-	if err != nil {
-		return err
-	}
-
-	err = m.Renderer.Copy(halloTexture, nil, &sdl.Rect{0, 0, hallo.W, hallo.H})
-	if err != nil {
-		return err
-	}
-
-	//err = hallo.Blit(&hallo.ClipRect, surface, &hallo.ClipRect)
-
 	m.FrameTimer.Reset()
 	for m.Running {
 		//delta := m.FrameTimer.Duration()
 		m.FrameTimer.Reset()
 
-		m.handleEvents()
-
-		//m.RenderManager.Render(m.Viewport)
+		err = m.handleEvents()
 		if err != nil {
-			return err
+			return fmt.Errorf("error while handling events: %w", err)
+		}
+
+		err = m.clear()
+		if err != nil {
+			return fmt.Errorf("could not clear: %w", err)
+		}
+
+		err = m.RenderManager.Render(m.Renderer)
+		if err != nil {
+			return fmt.Errorf("error while rendering: %w", err)
 		}
 
 		err = m.flip()
 		if err != nil {
-			return err
+			return fmt.Errorf("flip failed: %w", err)
 		}
 	}
 
 	return nil
 }
 
-func (m *Main) handleEvents() {
+func (m *Main) handleEvents() error {
+	var err error
 	for e := sdl.PollEvent(); e != nil; e = sdl.PollEvent() {
-		switch e.(type) {
-		case *sdl.QuitEvent:
-			m.Running = false
-			break
-		case *sdl.KeyboardEvent:
-			k := e.(*sdl.KeyboardEvent)
-			if k.Type == sdl.KEYDOWN {
-				switch k.Keysym.Sym {
-				case sdl.K_ESCAPE:
-					m.Running = false
-				}
-			}
+		err = m.InputManager.HandleEvent(e)
+		if err != nil {
+			return err
 		}
-
-		//m.InputManager.Handle(e)
 	}
+	return nil
+}
+
+func (m *Main) clear() error {
+	err := m.Renderer.SetDrawColor(0, 0, 0, 255)
+	if err != nil {
+		return fmt.Errorf("could not set draw color: %w", err)
+	}
+	return m.Renderer.Clear()
 }
 
 func (m *Main) flip() error {
-	err := m.Window.UpdateSurface()
-	if err != nil {
-		return err
-	}
+	m.Renderer.Present()
 	m.Frame++
 
 	duration := m.FrameTimer.Duration()
@@ -174,5 +150,18 @@ func (m *Main) flip() error {
 		sdl.Delay(uint32((frameMinSleep - duration).Milliseconds()))
 	}
 
+	return nil
+}
+
+func (m *Main) quit() error {
+	m.Running = false
+	return nil
+}
+
+func (m *Main) toggleFullscreen() error {
+	err := m.Window.SetFullscreen(m.Window.GetFlags()&sdl.WINDOW_FULLSCREEN ^ sdl.WINDOW_FULLSCREEN)
+	if err != nil {
+		return fmt.Errorf("could not set fullscreen: %s", err)
+	}
 	return nil
 }
