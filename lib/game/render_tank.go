@@ -1,9 +1,9 @@
 package game
 
 import (
-	"fmt"
-	"github.com/veandco/go-sdl2/sdl"
 	"tank-game/lib/common"
+
+	"github.com/jupiterrider/purego-sdl3/sdl"
 )
 
 type TankRenderer struct {
@@ -20,17 +20,11 @@ func NewTankRenderer(x, y int32, color common.Color) *TankRenderer {
 }
 
 func (t *TankRenderer) Render(renderer *sdl.Renderer) error {
-	var err error
 	c := t.color.ToSDL()
-	err = renderer.SetDrawColor(c.R, c.G, c.B, c.A)
-	if err != nil {
-		return fmt.Errorf("failed to set draw color: %w", err)
-	}
+	sdl.SetRenderDrawColor(renderer, c.R, c.G, c.B, c.A)
+	sdl.RenderFillRect(renderer, &sdl.FRect{X: float32(t.x), Y: float32(t.y), W: 25, H: 25})
 
-	err = renderer.FillRect(&sdl.Rect{t.x, t.y, 25, 25})
-	if err != nil {
-		return fmt.Errorf("failed to fill rect: %w", err)
-	}
+	sdl.RenderDebugText(renderer, float32(t.x)+30, float32(t.y), "Hallo")
 
 	return nil
 }

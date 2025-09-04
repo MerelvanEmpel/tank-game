@@ -2,7 +2,8 @@ package common
 
 import (
 	"fmt"
-	"github.com/veandco/go-sdl2/sdl"
+
+	"github.com/jupiterrider/purego-sdl3/sdl"
 )
 
 type Rect struct {
@@ -29,8 +30,8 @@ func (r *Rect) Grow(n int32) Rect {
 	return NewRect(r.X-n, r.Y-n, r.W+n*2, r.H+n*2)
 }
 
-func (r *Rect) ToSDL() *sdl.Rect {
-	return &sdl.Rect{X: r.X, Y: r.Y, W: r.W, H: r.H}
+func (r *Rect) ToSDLFRect() *sdl.FRect {
+	return &sdl.FRect{X: float32(r.X), Y: float32(r.Y), W: float32(r.W), H: float32(r.H)}
 }
 
 type RectF struct {

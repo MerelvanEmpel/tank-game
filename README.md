@@ -2,9 +2,6 @@
 
 ## Prerequisites
 
-    # On Fedora/Red hat
-    sudo dnf install SDL2_{image,mixer,ttf,gfx}-devel
+Install SDL3
 
-    # On Ubuntu/Debian
-    sudo apt install libsdl2{,-image,-mixer,-ttf,-gfx}-dev
-
+On window you can download sdl3.dll from github and put it in the project directory

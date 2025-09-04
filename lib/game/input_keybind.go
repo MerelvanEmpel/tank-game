@@ -1,6 +1,6 @@
 package game
 
-import "github.com/veandco/go-sdl2/sdl"
+import "github.com/jupiterrider/purego-sdl3/sdl"
 
 type KeyBindInputHandler struct {
 	keycode sdl.Keycode
@@ -15,8 +15,7 @@ func NewKeyBindInputHandler(sym sdl.Keycode, f func() error) *KeyBindInputHandle
 }
 
 func (h *KeyBindInputHandler) HandleEvent(event sdl.Event) error {
-	e, ok := event.(*sdl.KeyboardEvent)
-	if !ok || e.Type != sdl.KEYDOWN || e.Keysym.Sym != h.keycode {
+	if event.Type() != sdl.EventKeyDown || event.Key().Key != h.keycode {
 		return nil
 	}
 	return h.f()

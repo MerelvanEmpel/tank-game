@@ -2,7 +2,8 @@ package common
 
 import (
 	"fmt"
-	"github.com/veandco/go-sdl2/sdl"
+
+	"github.com/jupiterrider/purego-sdl3/sdl"
 )
 
 type Color struct {

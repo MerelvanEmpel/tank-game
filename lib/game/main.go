@@ -2,11 +2,10 @@ package game
 
 import (
 	"fmt"
-	"github.com/veandco/go-sdl2/sdl"
-	"github.com/veandco/go-sdl2/ttf"
 	"tank-game/lib/common"
-	"tank-game/lib/render"
 	"time"
+
+	"github.com/jupiterrider/purego-sdl3/sdl"
 )
 
 const (
@@ -31,8 +30,6 @@ type Main struct {
 
 	InputManager  *InputManager
 	RenderManager *RenderManager
-
-	Font *render.Font
 }
 
 func NewMain() *Main {
@@ -46,42 +43,24 @@ func NewMain() *Main {
 }
 
 func (m *Main) Run() error {
-	var err error
-
-	err = sdl.Init(sdl.INIT_EVERYTHING)
-	if err != nil {
-		return fmt.Errorf("sdl init failed: %w", err)
+	if !sdl.Init(sdl.InitVideo | sdl.InitAudio | sdl.InitEvents) {
+		return fmt.Errorf("sdl init failed: %s", sdl.GetError())
 	}
 	defer sdl.Quit()
 
-	err = ttf.Init()
-	if err != nil {
-		return fmt.Errorf("error while initializing sdl2_ttf: %w", err)
+	if !sdl.CreateWindowAndRenderer(windowTitle, windowW, windowH, sdl.WindowResizable, &m.Window, &m.Renderer) {
+		return fmt.Errorf("could not create window: %s", sdl.GetError())
 	}
-	defer ttf.Quit()
-
-	m.Window, m.Renderer, err = sdl.CreateWindowAndRenderer(windowW, windowH, sdl.WINDOW_RESIZABLE)
-	if err != nil {
-		return fmt.Errorf("could not create window: %w", err)
-	}
-	defer m.Window.Destroy()
-	defer m.Renderer.Destroy()
-
-	m.Window.SetTitle(windowTitle)
-
-	m.Font, err = render.NewFont("res/font/Hack-Regular.ttf", 24)
-	if err != nil {
-		return fmt.Errorf("unable to load font: %w", err)
-	}
-	defer m.Font.Close()
+	defer sdl.DestroyRenderer(m.Renderer)
+	defer sdl.DestroyWindow(m.Window)
 
 	m.InputManager.AddHandler(NewQuitInputHandler(m.quit))
-	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.K_ESCAPE, m.quit))
-	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.K_F11, m.toggleFullscreen))
+	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeEscape, m.quit))
+	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeF11, m.toggleFullscreen))
 
-	if debug {
-		m.RenderManager.AddRenderer(NewFPSRenderer(m.Font, common.NewColorWhite()))
-	}
+	//if debug {
+	//	m.RenderManager.AddRenderer(NewFPSRenderer(m.Font, common.NewColorWhite()))
+	//}
 
 	m.RenderManager.AddRenderer(NewTankRenderer(100, 100, common.NewColor(1, 0, 0, 1)))
 	m.RenderManager.AddRenderer(NewTankRenderer(200, 100, common.NewColor(0, 1, 0, 1)))
@@ -103,10 +82,7 @@ func (m *Main) mainLoop() error {
 			return fmt.Errorf("error while handling events: %w", err)
 		}
 
-		err = m.clear()
-		if err != nil {
-			return fmt.Errorf("could not clear: %w", err)
-		}
+		m.clear()
 
 		err = m.RenderManager.Render(m.Renderer)
 		if err != nil {
@@ -123,9 +99,9 @@ func (m *Main) mainLoop() error {
 }
 
 func (m *Main) handleEvents() error {
-	var err error
-	for e := sdl.PollEvent(); e != nil; e = sdl.PollEvent() {
-		err = m.InputManager.HandleEvent(e)
+	var event sdl.Event
+	for ok := sdl.PollEvent(&event); ok; ok = sdl.PollEvent(&event) {
+		err := m.InputManager.HandleEvent(event)
 		if err != nil {
 			return err
 		}
@@ -133,21 +109,18 @@ func (m *Main) handleEvents() error {
 	return nil
 }
 
-func (m *Main) clear() error {
-	err := m.Renderer.SetDrawColor(0, 0, 0, 255)
-	if err != nil {
-		return fmt.Errorf("could not set draw color: %w", err)
-	}
-	return m.Renderer.Clear()
+func (m *Main) clear() {
+	sdl.SetRenderDrawColor(m.Renderer, 0, 0, 0, 255)
+	sdl.RenderClear(m.Renderer)
 }
 
 func (m *Main) flip() error {
-	m.Renderer.Present()
+	sdl.RenderPresent(m.Renderer)
 	m.Frame++
 
 	duration := m.FrameTimer.Duration()
 	if duration < frameMinSleep {
-		sdl.Delay(uint32((frameMinSleep - duration).Milliseconds()))
+		sdl.DelayNS(uint64(frameMinSleep - duration))
 	}
 
 	return nil
@@ -159,9 +132,6 @@ func (m *Main) quit() error {
 }
 
 func (m *Main) toggleFullscreen() error {
-	err := m.Window.SetFullscreen(m.Window.GetFlags()&sdl.WINDOW_FULLSCREEN ^ sdl.WINDOW_FULLSCREEN)
-	if err != nil {
-		return fmt.Errorf("could not set fullscreen: %s", err)
-	}
+	sdl.SetWindowFullscreen(m.Window, sdl.GetWindowFlags(m.Window)&sdl.WindowFullscreen == sdl.WindowFullscreen)
 	return nil
 }

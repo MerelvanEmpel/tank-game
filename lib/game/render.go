@@ -1,8 +1,9 @@
 package game
 
 import (
-	"github.com/veandco/go-sdl2/sdl"
 	"tank-game/lib/common"
+
+	"github.com/jupiterrider/purego-sdl3/sdl"
 )
 
 type Renderer interface {

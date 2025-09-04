@@ -1,6 +1,6 @@
 package game
 
-import "github.com/veandco/go-sdl2/sdl"
+import "github.com/jupiterrider/purego-sdl3/sdl"
 
 type InputHandler interface {
 	HandleEvent(sdl.Event) error
