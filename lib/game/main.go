@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"tank-game/lib/common"
 	"time"
 
 	"github.com/jupiterrider/purego-sdl3/sdl"
@@ -30,6 +29,9 @@ type Main struct {
 
 	InputManager  *InputManager
 	RenderManager *RenderManager
+	
+	// Game state
+	GameState     *GameState
 }
 
 func NewMain() *Main {
@@ -39,6 +41,7 @@ func NewMain() *Main {
 
 		InputManager:  NewInputManager(),
 		RenderManager: NewRenderManager(),
+		GameState:     NewGameState(windowW, windowH),
 	}
 }
 
@@ -62,9 +65,8 @@ func (m *Main) Run() error {
 	//	m.RenderManager.AddRenderer(NewFPSRenderer(m.Font, common.NewColorWhite()))
 	//}
 
-	m.RenderManager.AddRenderer(NewTankRenderer(100, 100, common.NewColor(1, 0, 0, 1)))
-	m.RenderManager.AddRenderer(NewTankRenderer(200, 100, common.NewColor(0, 1, 0, 1)))
-	m.RenderManager.AddRenderer(NewTankRenderer(300, 100, common.NewColor(0, 0, 1, 1)))
+	// Add GameState renderer to display tanks and projectiles
+	m.RenderManager.AddRenderer(NewGameStateRenderer(m.GameState))
 
 	return m.mainLoop()
 }
@@ -74,13 +76,17 @@ func (m *Main) mainLoop() error {
 
 	m.FrameTimer.Reset()
 	for m.Running {
-		//delta := m.FrameTimer.Duration()
+		delta := m.FrameTimer.Duration()
 		m.FrameTimer.Reset()
 
 		err = m.handleEvents()
 		if err != nil {
 			return fmt.Errorf("error while handling events: %w", err)
 		}
+
+		// Update game state
+		deltaSeconds := float64(delta.Nanoseconds()) / 1_000_000_000.0
+		m.GameState.Update(deltaSeconds)
 
 		m.clear()
 
