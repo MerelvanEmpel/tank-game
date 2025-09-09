@@ -1,6 +1,8 @@
 package game
 
-import ()
+import (
+	"math"
+)
 
 type GameState struct {
 	Tanks         []*Tank
@@ -83,6 +85,9 @@ func (gs *GameState) Update(deltaTime float64) {
 		gs.keepTankInBounds(tank)
 	}
 	
+	// Handle tank-to-tank collisions
+	gs.handleTankCollisions()
+	
 	// Update projectiles
 	for i := len(gs.Projectiles) - 1; i >= 0; i-- {
 		projectile := gs.Projectiles[i]
@@ -157,4 +162,59 @@ func (gs *GameState) IsTankValid(tank *Tank) bool {
 		}
 	}
 	return false
+}
+
+func (gs *GameState) handleTankCollisions() {
+	tankRadius := 15.0 // Half of tank size (25x25)
+	
+	for i, tankA := range gs.Tanks {
+		if !tankA.IsAlive {
+			continue
+		}
+		
+		for j, tankB := range gs.Tanks {
+			if i >= j || !tankB.IsAlive {
+				continue // Skip same tank or already checked pairs
+			}
+			
+			// Calculate distance between tank centers
+			dx := tankA.Position.X - tankB.Position.X
+			dy := tankA.Position.Y - tankB.Position.Y
+			distance := math.Sqrt(dx*dx + dy*dy)
+			
+			// Check for collision
+			minDistance := tankRadius * 2
+			if distance < minDistance {
+				// Calculate overlap
+				overlap := minDistance - distance
+				
+				// Normalize direction vector
+				if distance > 0 {
+					dx /= distance
+					dy /= distance
+				} else {
+					// Tanks are exactly on top of each other, push apart randomly
+					dx = 1.0
+					dy = 0.0
+				}
+				
+				// Push tanks apart (half overlap each)
+				pushDistance := overlap * 0.5
+				tankA.Position.X += dx * pushDistance
+				tankA.Position.Y += dy * pushDistance
+				tankB.Position.X -= dx * pushDistance
+				tankB.Position.Y -= dy * pushDistance
+				
+				// Stop their velocities to prevent bouncing
+				tankA.Velocity.X = 0
+				tankA.Velocity.Y = 0
+				tankB.Velocity.X = 0
+				tankB.Velocity.Y = 0
+				
+				// Keep them in bounds after pushing
+				gs.keepTankInBounds(tankA)
+				gs.keepTankInBounds(tankB)
+			}
+		}
+	}
 }
