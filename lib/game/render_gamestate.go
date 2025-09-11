@@ -8,12 +8,14 @@ import (
 )
 
 type GameStateRenderer struct {
-	gameState *GameState
+	gameState    *GameState
+	tankTextures *TankTextures
 }
 
-func NewGameStateRenderer(gameState *GameState) *GameStateRenderer {
+func NewGameStateRenderer(gameState *GameState, tankTextures *TankTextures) *GameStateRenderer {
 	return &GameStateRenderer{
-		gameState: gameState,
+		gameState:    gameState,
+		tankTextures: tankTextures,
 	}
 }
 
@@ -49,11 +51,87 @@ func (gsr *GameStateRenderer) renderTank(renderer *sdl.Renderer, tank *Tank, ind
 	// Transform tank position to screen coordinates
 	screenX, screenY := gsr.gameState.GameToScreen(tank.Position.X, tank.Position.Y)
 
-	// Tank body
+	// Use image-based rendering if we have tank textures loaded
+	if gsr.tankTextures != nil {
+		// Get the base textures (white with black borders)
+		bottomTexture := gsr.tankTextures.GetBottomTexture()
+		topTexture := gsr.tankTextures.GetTopTexture()
+
+		if bottomTexture == nil || topTexture == nil {
+			// Fall back to procedural rendering if textures failed to load
+			return gsr.renderTankFallback(renderer, tank, index, screenX, screenY)
+		}
+
+		// Set color modulation for the tank color
+		tankColorSDL := tank.Color.ToSDL()
+		sdl.SetTextureColorMod(bottomTexture, tankColorSDL.R, tankColorSDL.G, tankColorSDL.B)
+		sdl.SetTextureAlphaMod(bottomTexture, tankColorSDL.A)
+		sdl.SetTextureColorMod(topTexture, tankColorSDL.R, tankColorSDL.G, tankColorSDL.B)
+		sdl.SetTextureAlphaMod(topTexture, tankColorSDL.A)
+
+		// Get original texture dimensions (80x112 as specified)
+		baseWidth := 80.0
+		baseHeight := 112.0
+
+		// Scale tank size based on current scaling factors
+		// The original tank was 25x25, so we scale the images to maintain similar size
+		scaleFactor := 25.0 / baseWidth // Scale to match original tank size
+		scaledWidth := float32(baseWidth * scaleFactor * gsr.gameState.ScaleX)
+		scaledHeight := float32(baseHeight * scaleFactor * gsr.gameState.ScaleY)
+
+		// Calculate destination rectangle centered on tank position
+		dstRect := &sdl.FRect{
+			X: float32(screenX) - scaledWidth/2,
+			Y: float32(screenY) - scaledHeight/2,
+			W: scaledWidth,
+			H: scaledHeight,
+		}
+
+		// Adjust rotation so bottom of PNG faces forward (0 rotation = downward)
+		// Add 90 degrees (π/2 radians) so that 0 rotation points down instead of right
+		adjustedRotation := tank.Rotation + math.Pi/2
+		rotationAngle := adjustedRotation * 180.0 / math.Pi // Convert radians to degrees
+		center := &sdl.FPoint{X: scaledWidth / 2, Y: scaledHeight / 2}
+
+		// Render tank bottom (body) with rotation
+		success := sdl.RenderTextureRotated(renderer, bottomTexture, nil, dstRect, rotationAngle, center, sdl.FlipNone)
+		if !success {
+			return fmt.Errorf("failed to render tank bottom: %s", sdl.GetError())
+		}
+
+		// Render tank top (turret) with rotation
+		success = sdl.RenderTextureRotated(renderer, topTexture, nil, dstRect, rotationAngle, center, sdl.FlipNone)
+		if !success {
+			return fmt.Errorf("failed to render tank top: %s", sdl.GetError())
+		}
+
+		// Reset color modulation to white for other textures
+		sdl.SetTextureColorMod(bottomTexture, 255, 255, 255)
+		sdl.SetTextureAlphaMod(bottomTexture, 255)
+		sdl.SetTextureColorMod(topTexture, 255, 255, 255)
+		sdl.SetTextureAlphaMod(topTexture, 255)
+	} else {
+		// Fallback to original rendering if textures aren't loaded
+		return gsr.renderTankFallback(renderer, tank, index, screenX, screenY)
+	}
+
+	// Health bar
+	gsr.renderHealthBar(renderer, tank, screenX, screenY)
+
+	// Debug info
+	debugText := fmt.Sprintf("Tank %d - HP:%d", index+1, tank.Health)
+	debugOffsetX := 30.0 * gsr.gameState.ScaleX
+	debugOffsetY := -10.0 * gsr.gameState.ScaleY
+	sdl.RenderDebugText(renderer, float32(screenX+debugOffsetX), float32(screenY+debugOffsetY), debugText)
+
+	return nil
+}
+
+func (gsr *GameStateRenderer) renderTankFallback(renderer *sdl.Renderer, tank *Tank, index int, screenX, screenY float64) error {
+	// Fallback to original rendering if textures aren't loaded
 	c := tank.Color.ToSDL()
 	sdl.SetRenderDrawColor(renderer, c.R, c.G, c.B, c.A)
 
-	// Scale tank size based on current scaling factors
 	baseTankSize := 25.0
 	scaledTankSize := float32(baseTankSize * gsr.gameState.ScaleX)
 	tankRect := &sdl.FRect{
@@ -65,23 +143,14 @@ func (gsr *GameStateRenderer) renderTank(renderer *sdl.Renderer, tank *Tank, ind
 	sdl.RenderFillRect(renderer, tankRect)
 
 	// Tank barrel (single line showing tank direction and barrel)
+	// Adjust rotation so bottom faces forward (same as texture rendering)
+	adjustedRotation := tank.Rotation + math.Pi/2
 	baseBarrelLength := 20.0
 	scaledBarrelLength := float32(baseBarrelLength * gsr.gameState.ScaleX)
-	barrelEndX := float32(screenX) + float32(math.Cos(tank.Rotation))*scaledBarrelLength
-	barrelEndY := float32(screenY) + float32(math.Sin(tank.Rotation))*scaledBarrelLength
+	barrelEndX := float32(screenX) + float32(math.Cos(adjustedRotation))*scaledBarrelLength
+	barrelEndY := float32(screenY) + float32(math.Sin(adjustedRotation))*scaledBarrelLength
 
-	c = tank.Color.ToSDL()
-	sdl.SetRenderDrawColor(renderer, c.R, c.G, c.B, c.A)
 	sdl.RenderLine(renderer, float32(screenX), float32(screenY), barrelEndX, barrelEndY)
-
-	// Health bar
-	gsr.renderHealthBar(renderer, tank, screenX, screenY)
-
-	// Debug info
-	debugText := fmt.Sprintf("Tank %d - HP:%d", index+1, tank.Health)
-	debugOffsetX := 30.0 * gsr.gameState.ScaleX
-	debugOffsetY := -10.0 * gsr.gameState.ScaleY
-	sdl.RenderDebugText(renderer, float32(screenX+debugOffsetX), float32(screenY+debugOffsetY), debugText)
 
 	return nil
 }

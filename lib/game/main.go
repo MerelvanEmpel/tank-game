@@ -31,8 +31,9 @@ type Main struct {
 	RenderManager *RenderManager
 
 	// Game state
-	GameState *GameState
-	GameMap   *GameMap
+	GameState    *GameState
+	GameMap      *GameMap
+	TankTextures *TankTextures
 }
 
 func NewMain() *Main {
@@ -70,6 +71,13 @@ func (m *Main) Run() error {
 		return fmt.Errorf("failed to load map: %w", err)
 	}
 
+	// Load tank textures
+	m.TankTextures = NewTankTextures(m.Renderer)
+	err = m.TankTextures.Load()
+	if err != nil {
+		return fmt.Errorf("failed to load tank textures: %w", err)
+	}
+
 	// Set the map reference in GameState
 	m.GameState.SetGameMap(m.GameMap)
 
@@ -79,7 +87,7 @@ func (m *Main) Run() error {
 
 	// Add renderers in order (map first, then game objects)
 	m.RenderManager.AddRenderer(NewMapRenderer(m.GameMap, m.GameState))
-	m.RenderManager.AddRenderer(NewGameStateRenderer(m.GameState))
+	m.RenderManager.AddRenderer(NewGameStateRenderer(m.GameState, m.TankTextures))
 
 	return m.mainLoop()
 }
