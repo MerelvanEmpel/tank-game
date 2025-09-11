@@ -247,16 +247,35 @@ func (m *Main) renderIntroScreen() error {
 
 	// Only render the image if we're in the show image state
 	if m.IntroState == IntroStateShowImage && m.IntroTexture != nil {
-		// Center the 64x64 image on the screen
-		imageSize := int32(64)
-		x := (windowW - imageSize) / 2
-		y := (windowH - imageSize) / 2
+		// Get current window dimensions from GameState
+		currentWidth := float32(m.GameState.WindowWidth)
+		currentHeight := float32(m.GameState.WindowHeight)
+
+		// Calculate scaled image size based on window size
+		// Scale the image to be approximately 1/8 of the smaller window dimension
+		// This ensures it scales proportionally with window size
+		minDimension := currentWidth
+		if currentHeight < currentWidth {
+			minDimension = currentHeight
+		}
+		imageSize := minDimension / 8.0
+
+		// Ensure minimum size of 32 pixels and maximum of 256 pixels
+		if imageSize < 32.0 {
+			imageSize = 32.0
+		} else if imageSize > 256.0 {
+			imageSize = 256.0
+		}
+
+		// Center the scaled image on the screen
+		x := (currentWidth - imageSize) / 2
+		y := (currentHeight - imageSize) / 2
 
 		dstRect := &sdl.FRect{
-			X: float32(x),
-			Y: float32(y),
-			W: float32(imageSize),
-			H: float32(imageSize),
+			X: x,
+			Y: y,
+			W: imageSize,
+			H: imageSize,
 		}
 
 		success := sdl.RenderTexture(m.Renderer, m.IntroTexture, nil, dstRect)
