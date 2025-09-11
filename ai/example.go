@@ -53,38 +53,8 @@ func (ai *ExampleAI) Update(tank *game.Tank, gameState *game.GameState, commands
 			commands.TurnLeft = true
 		}
 
-		// Aim barrel at enemy
-		// Calculate desired barrel angle (relative to tank body)
-		desiredBarrelAngle := angle - tank.Rotation
-
-		// Normalize desired barrel angle
-		for desiredBarrelAngle > math.Pi {
-			desiredBarrelAngle -= 2 * math.Pi
-		}
-		for desiredBarrelAngle < -math.Pi {
-			desiredBarrelAngle += 2 * math.Pi
-		}
-
-		// Calculate difference between current and desired barrel angle
-		barrelAngleDiff := desiredBarrelAngle - tank.BarrelRotation
-
-		// Normalize barrel angle difference
-		for barrelAngleDiff > math.Pi {
-			barrelAngleDiff -= 2 * math.Pi
-		}
-		for barrelAngleDiff < -math.Pi {
-			barrelAngleDiff += 2 * math.Pi
-		}
-
-		if barrelAngleDiff > 0.05 {
-			commands.TurnBarrelRight = true
-		} else if barrelAngleDiff < -0.05 {
-			commands.TurnBarrelLeft = true
-		}
-
-		// Fire if roughly aimed at enemy (check total barrel direction)
-		currentBarrelWorldAngle := tank.Rotation + tank.BarrelRotation
-		aimError := angle - currentBarrelWorldAngle
+		// Fire if roughly aimed at enemy (tank rotation is now barrel direction)
+		aimError := angle - tank.Rotation
 
 		// Normalize aim error
 		for aimError > math.Pi {

@@ -8,12 +8,10 @@ import (
 )
 
 type Tank struct {
-	Position       common.Vector2
-	Rotation       float64
-	BarrelRotation float64
+	Position common.Vector2
+	Rotation float64
 
-	Color       common.Color
-	BarrelColor common.Color
+	Color common.Color
 
 	Velocity common.Vector2
 
@@ -39,12 +37,10 @@ type Tank struct {
 
 func NewTank(position common.Vector2, color common.Color) *Tank {
 	return &Tank{
-		Position:       position,
-		Rotation:       0,
-		BarrelRotation: 0,
+		Position: position,
+		Rotation: 0,
 
-		Color:       color,
-		BarrelColor: color,
+		Color: color,
 
 		Velocity: common.Vector2{X: 0, Y: 0},
 
@@ -148,20 +144,6 @@ func (t *Tank) TurnRight(deltaTime float64) {
 	t.Rotation += t.RotationSpeed * deltaTime
 }
 
-func (t *Tank) TurnBarrelLeft(deltaTime float64) {
-	if !t.IsAlive {
-		return
-	}
-	t.BarrelRotation -= t.RotationSpeed * deltaTime
-}
-
-func (t *Tank) TurnBarrelRight(deltaTime float64) {
-	if !t.IsAlive {
-		return
-	}
-	t.BarrelRotation += t.RotationSpeed * deltaTime
-}
-
 func (t *Tank) TakeDamage(damage int) {
 	if !t.IsAlive {
 		return
@@ -177,8 +159,8 @@ func (t *Tank) TakeDamage(damage int) {
 func (t *Tank) GetBarrelEnd() common.Vector2 {
 	barrelLength := 25.0
 	return common.Vector2{
-		X: t.Position.X + math.Cos(t.Rotation+t.BarrelRotation)*barrelLength,
-		Y: t.Position.Y + math.Sin(t.Rotation+t.BarrelRotation)*barrelLength,
+		X: t.Position.X + math.Cos(t.Rotation)*barrelLength,
+		Y: t.Position.Y + math.Sin(t.Rotation)*barrelLength,
 	}
 }
 

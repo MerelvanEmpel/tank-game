@@ -64,7 +64,7 @@ func (gs *GameState) FireProjectile(tank *Tank) {
 
 	// Get barrel end position and direction
 	barrelEnd := tank.GetBarrelEnd()
-	direction := tank.Rotation + tank.BarrelRotation
+	direction := tank.Rotation
 
 	// Create projectile
 	projectile := NewProjectile(barrelEnd, direction, tank.ProjectileDamage, tank)

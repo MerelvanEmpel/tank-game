@@ -6,8 +6,6 @@ type Commands struct {
 	MoveBackward bool
 	TurnLeft     bool
 	TurnRight    bool
-	TurnBarrelLeft  bool
-	TurnBarrelRight bool
 	Fire         bool
 }
 
@@ -16,8 +14,6 @@ func (c *Commands) Reset() {
 	c.MoveBackward = false
 	c.TurnLeft = false
 	c.TurnRight = false
-	c.TurnBarrelLeft = false
-	c.TurnBarrelRight = false
 	c.Fire = false
 }
 
@@ -51,16 +47,16 @@ func (aic *AIController) Update(gameState *GameState, deltaTime float64) error {
 	if !aic.Tank.IsAlive {
 		return nil
 	}
-	
+
 	// Reset commands from previous frame
 	aic.Commands.Reset()
-	
+
 	// Let AI decide what to do
 	err := aic.AI.Update(aic.Tank, gameState, aic.Commands)
 	if err != nil {
 		return err
 	}
-	
+
 	// Execute commands
 	if aic.Commands.MoveForward {
 		aic.Tank.MoveForward(deltaTime)
@@ -74,15 +70,9 @@ func (aic *AIController) Update(gameState *GameState, deltaTime float64) error {
 	if aic.Commands.TurnRight {
 		aic.Tank.TurnRight(deltaTime)
 	}
-	if aic.Commands.TurnBarrelLeft {
-		aic.Tank.TurnBarrelLeft(deltaTime)
-	}
-	if aic.Commands.TurnBarrelRight {
-		aic.Tank.TurnBarrelRight(deltaTime)
-	}
 	if aic.Commands.Fire {
 		gameState.FireProjectile(aic.Tank)
 	}
-	
+
 	return nil
 }
