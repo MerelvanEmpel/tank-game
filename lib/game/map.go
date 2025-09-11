@@ -83,10 +83,6 @@ func (gm *GameMap) IsWater(position common.Vector2) bool {
 }
 
 func (gm *GameMap) IsValidTankPosition(position common.Vector2, tankRadius float64) bool {
-	if gm.image == nil {
-		return true
-	}
-
 	// Check multiple points around the tank's perimeter
 	numChecks := 8
 	for i := 0; i < numChecks; i++ {

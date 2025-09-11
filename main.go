@@ -17,6 +17,11 @@ func main() {
 
 	main := game.NewMain()
 
+	// Initialize the GameMap in GameState before spawning tanks
+	// This ensures water detection works during spawning
+	// Use the same GameMap instance that's already in Main
+	main.GameState.SetGameMap(main.GameMap)
+
 	// Initialize AI-controlled tanks with random positions
 	allAIs := ai.GetAllAIs()
 	colors := []common.Color{
@@ -44,7 +49,7 @@ func main() {
 	// Arena bounds (from game constants)
 	arenaWidth := 1024.0
 	arenaHeight := 512.0
-	tankRadius := 25.0 // Keep tanks away from edges
+	tankRadius := 15.0 // Half of tank size (30x30) - must match collision detection
 
 	i := 0
 	for name, constructor := range allAIs {
@@ -84,10 +89,40 @@ func main() {
 				}
 			}
 
-			// If still no valid position found, use a default safe position
+			// If still no valid position found, use guaranteed safe positions
 			// This should rarely happen unless the map is very crowded
 			if !found {
-				randomPos = common.Vector2{X: 100 + float64(i*50), Y: 100}
+				// Try a series of known safe positions that are definitely on land
+				safePositions := []common.Vector2{
+					{X: 100, Y: 100}, // Top-left area
+					{X: 600, Y: 100}, // Top-right area
+					{X: 100, Y: 400}, // Bottom-left area
+					{X: 600, Y: 400}, // Bottom-right area
+					{X: 800, Y: 250}, // Right-center area
+					{X: 50, Y: 250},  // Left-center area
+					{X: 900, Y: 100}, // Far top-right
+					{X: 900, Y: 400}, // Far bottom-right
+				}
+
+				// Try each safe position until we find one that works
+				for _, safePos := range safePositions {
+					if main.GameState.IsValidPosition(safePos, tankRadius) {
+						randomPos = safePos
+						found = true
+						break
+					}
+				}
+
+				// If even safe positions fail, use a position offset by tank index
+				// This spreads tanks out and reduces collision chance
+				if !found {
+					randomPos = common.Vector2{X: 100 + float64(i*60), Y: 100}
+					// Final validation - if this is still invalid, force it to be valid
+					if !main.GameState.IsValidPosition(randomPos, tankRadius) {
+						// Move to a definitely safe area (far from water)
+						randomPos = common.Vector2{X: 800 + float64(i*30), Y: 100}
+					}
+				}
 			}
 		}
 
