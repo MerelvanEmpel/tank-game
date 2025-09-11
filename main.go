@@ -26,6 +26,19 @@ func main() {
 		common.NewColor(1, 1, 0, 1), // Yellow
 		common.NewColor(1, 0, 1, 1), // Magenta
 		common.NewColor(0, 1, 1, 1), // Cyan
+
+		common.NewColor(0.5, 0, 1, 1), // Purple
+		common.NewColor(1, 0.5, 0, 1), // Orange
+		common.NewColor(0.5, 1, 0, 1), // Lime Green
+		common.NewColor(0, 0.5, 1, 1), // Sky Blue
+		common.NewColor(1, 0, 0.5, 1), // Rose
+		common.NewColor(0, 1, 0.5, 1), // Teal
+
+		common.NewColor(0.8, 0.8, 0.8, 1), // Light Gray
+		common.NewColor(0.4, 0.2, 0, 1),   // Brown
+		common.NewColor(0.7, 0.4, 0.2, 1), // Peach
+		common.NewColor(0.2, 0.8, 0.6, 1), // Seafoam Green
+		common.NewColor(0.6, 0.2, 0.8, 1), // Lavender
 	}
 
 	// Arena bounds (from game constants)

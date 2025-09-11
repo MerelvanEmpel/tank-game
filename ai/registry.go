@@ -21,4 +21,10 @@ func GetAllAIs() map[string]func() game.AI {
 func init() {
 	RegisterAI("example", func() game.AI { return NewExampleAI() })
 	RegisterAI("example_2", func() game.AI { return NewExampleAI2() })
+	RegisterAI("test_ai_3", func() game.AI { return NewTestAI3() })
+	RegisterAI("test_ai_4", func() game.AI { return NewTestAI4() })
+	RegisterAI("test_ai_5", func() game.AI { return NewTestAI5() })
+	RegisterAI("test_ai_6", func() game.AI { return NewTestAI6() })
+	RegisterAI("test_ai_7", func() game.AI { return NewTestAI7() })
+	RegisterAI("test_ai_8", func() game.AI { return NewTestAI8() })
 }
