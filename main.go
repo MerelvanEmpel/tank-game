@@ -16,7 +16,7 @@ func main() {
 	rand.Seed(time.Now().UnixNano())
 
 	main := game.NewMain()
-	
+
 	// Initialize AI-controlled tanks with random positions
 	allAIs := ai.GetAllAIs()
 	colors := []common.Color{
@@ -27,37 +27,54 @@ func main() {
 		common.NewColor(1, 0, 1, 1), // Magenta
 		common.NewColor(0, 1, 1, 1), // Cyan
 	}
-	
+
 	// Arena bounds (from game constants)
-	arenaWidth := 1600.0
-	arenaHeight := 900.0
+	arenaWidth := 1024.0
+	arenaHeight := 512.0
 	tankRadius := 25.0 // Keep tanks away from edges
-	
+
 	i := 0
 	for name, constructor := range allAIs {
 		if i >= len(colors) {
 			break
 		}
-		
-		// Generate random position within arena bounds
-		randomX := tankRadius + rand.Float64()*(arenaWidth-2*tankRadius)
-		randomY := tankRadius + rand.Float64()*(arenaHeight-2*tankRadius)
-		randomPos := common.Vector2{X: randomX, Y: randomY}
-		
+
+		// Generate random valid position (not on water)
+		var randomPos common.Vector2
+		maxAttempts := 100
+		validPositionFound := false
+
+		for attempt := 0; attempt < maxAttempts; attempt++ {
+			randomX := tankRadius + rand.Float64()*(arenaWidth-2*tankRadius)
+			randomY := tankRadius + rand.Float64()*(arenaHeight-2*tankRadius)
+			testPos := common.Vector2{X: randomX, Y: randomY}
+
+			if main.GameState.IsValidPosition(testPos, tankRadius) {
+				randomPos = testPos
+				validPositionFound = true
+				break
+			}
+		}
+
+		if !validPositionFound {
+			// Fallback to a safe position if we can't find a valid random one
+			randomPos = common.Vector2{X: 100 + float64(i*50), Y: 100}
+		}
+
 		tank := game.NewTank(randomPos, colors[i])
 		main.GameState.AddTank(tank)
-		
+
 		aiInstance := constructor()
 		err := main.GameState.AddAI(aiInstance, tank)
 		if err != nil {
 			panic(err)
 		}
-		
+
 		// Use AI name for debugging
 		_ = name
 		i++
 	}
-	
+
 	err := main.Run()
 	if err != nil {
 		panic(err)

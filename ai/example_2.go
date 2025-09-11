@@ -56,7 +56,7 @@ func (ai *ExampleAI2) Update(tank *game.Tank, gameState *game.GameState, command
 		// Aim barrel at enemy
 		// Calculate desired barrel angle (relative to tank body)
 		desiredBarrelAngle := angle - tank.Rotation
-		
+
 		// Normalize desired barrel angle
 		for desiredBarrelAngle > math.Pi {
 			desiredBarrelAngle -= 2 * math.Pi
@@ -64,10 +64,10 @@ func (ai *ExampleAI2) Update(tank *game.Tank, gameState *game.GameState, command
 		for desiredBarrelAngle < -math.Pi {
 			desiredBarrelAngle += 2 * math.Pi
 		}
-		
+
 		// Calculate difference between current and desired barrel angle
 		barrelAngleDiff := desiredBarrelAngle - tank.BarrelRotation
-		
+
 		// Normalize barrel angle difference
 		for barrelAngleDiff > math.Pi {
 			barrelAngleDiff -= 2 * math.Pi
@@ -85,7 +85,7 @@ func (ai *ExampleAI2) Update(tank *game.Tank, gameState *game.GameState, command
 		// Fire if roughly aimed at enemy (check total barrel direction)
 		currentBarrelWorldAngle := tank.Rotation + tank.BarrelRotation
 		aimError := angle - currentBarrelWorldAngle
-		
+
 		// Normalize aim error
 		for aimError > math.Pi {
 			aimError -= 2 * math.Pi
@@ -93,7 +93,7 @@ func (ai *ExampleAI2) Update(tank *game.Tank, gameState *game.GameState, command
 		for aimError < -math.Pi {
 			aimError += 2 * math.Pi
 		}
-		
+
 		if math.Abs(aimError) < 0.1 {
 			commands.Fire = true
 		}

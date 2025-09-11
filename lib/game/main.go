@@ -10,8 +10,8 @@ import (
 const (
 	windowTitle = "Tank game"
 
-	windowW = 1600
-	windowH = 900
+	windowW = 1024
+	windowH = 512
 
 	frameMinSleep = time.Second / 100
 
@@ -29,9 +29,10 @@ type Main struct {
 
 	InputManager  *InputManager
 	RenderManager *RenderManager
-	
+
 	// Game state
-	GameState     *GameState
+	GameState *GameState
+	GameMap   *GameMap
 }
 
 func NewMain() *Main {
@@ -42,6 +43,7 @@ func NewMain() *Main {
 		InputManager:  NewInputManager(),
 		RenderManager: NewRenderManager(),
 		GameState:     NewGameState(windowW, windowH),
+		GameMap:       NewGameMap(),
 	}
 }
 
@@ -61,11 +63,21 @@ func (m *Main) Run() error {
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeEscape, m.quit))
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeF11, m.toggleFullscreen))
 
+	// Load the game map
+	err := m.GameMap.Load(m.Renderer, "assets/image/map.png")
+	if err != nil {
+		return fmt.Errorf("failed to load map: %w", err)
+	}
+
+	// Set the map reference in GameState
+	m.GameState.SetGameMap(m.GameMap)
+
 	//if debug {
 	//	m.RenderManager.AddRenderer(NewFPSRenderer(m.Font, common.NewColorWhite()))
 	//}
 
-	// Add GameState renderer to display tanks and projectiles
+	// Add renderers in order (map first, then game objects)
+	m.RenderManager.AddRenderer(NewMapRenderer(m.GameMap))
 	m.RenderManager.AddRenderer(NewGameStateRenderer(m.GameState))
 
 	return m.mainLoop()
