@@ -101,7 +101,7 @@ func (gs *GameState) FireProjectile(tank *Tank) {
 	direction := tank.Rotation
 
 	// Create projectile
-	projectile := NewProjectile(barrelEnd, direction, tank.ProjectileDamage, tank)
+	projectile := NewProjectile(barrelEnd, direction, tank.GetProjectileDamage(), tank)
 	gs.AddProjectile(projectile)
 
 	// Start cooldown

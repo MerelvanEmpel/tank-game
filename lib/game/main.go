@@ -32,6 +32,15 @@ const (
 	IntroStateComplete
 )
 
+// Game states
+type GameModeState int
+
+const (
+	GameModeIntro GameModeState = iota
+	GameModeMenu
+	GameModeGame
+)
+
 const (
 	introBlackScreenDuration = 2.0 // seconds
 	introImageDuration       = 2.0 // seconds
@@ -49,6 +58,9 @@ type Main struct {
 	InputManager  *InputManager
 	RenderManager *RenderManager
 
+	// Overall game mode state
+	GameMode GameModeState
+
 	// Intro screen state
 	IntroState       IntroState
 	IntroTimer       float64
@@ -57,6 +69,9 @@ type Main struct {
 	IntroAudioBuf    []byte
 	IntroAudioDev    sdl.AudioDeviceID
 	AudioPlayed      bool
+
+	// Main menu state
+	MainMenu *MainMenu
 
 	// Hit sound state
 	HitAudioStream  *sdl.AudioStream
@@ -77,6 +92,9 @@ func NewMain() *Main {
 
 		InputManager:  NewInputManager(),
 		RenderManager: NewRenderManager(),
+
+		// Initialize game mode to intro
+		GameMode: GameModeIntro,
 
 		// Initialize intro screen state
 		IntroState: IntroStateBlackScreen,
@@ -141,6 +159,14 @@ func (m *Main) Run() error {
 		return fmt.Errorf("failed to load intro resources: %w", err)
 	}
 
+	// Initialize and load main menu
+	m.MainMenu = NewMainMenu(m.Renderer)
+	m.MainMenu.UpdateWindowSize(float64(windowW), float64(windowH))
+	err = m.MainMenu.Load()
+	if err != nil {
+		return fmt.Errorf("failed to load main menu: %w", err)
+	}
+
 	// Load hit sound
 	err = m.loadHitSound()
 	if err != nil {
@@ -157,33 +183,10 @@ func (m *Main) Run() error {
 }
 
 func (m *Main) loadIntroResources() error {
-	// Load intro texture (trep.png) using the same approach as TankTextures
-	file, err := os.Open("assets/image/trep.png")
+	// Load intro texture using dedicated function
+	err := m.loadIntroPNG()
 	if err != nil {
-		return fmt.Errorf("failed to open trep.png: %w", err)
-	}
-	defer file.Close()
-
-	// Decode the image
-	img, _, err := image.Decode(file)
-	if err != nil {
-		return fmt.Errorf("failed to decode trep.png: %w", err)
-	}
-
-	bounds := img.Bounds()
-	width := bounds.Dx()
-	height := bounds.Dy()
-
-	// Create SDL texture
-	m.IntroTexture = sdl.CreateTexture(m.Renderer, sdl.PixelFormatRGBA8888, sdl.TextureAccessStatic, int32(width), int32(height))
-	if m.IntroTexture == nil {
-		return fmt.Errorf("failed to create texture: %s", sdl.GetError())
-	}
-
-	// Convert image to RGBA format and upload to texture
-	err = m.uploadImageToTexture(img, m.IntroTexture)
-	if err != nil {
-		return fmt.Errorf("failed to upload image to texture: %w", err)
+		return fmt.Errorf("failed to load intro PNG: %w", err)
 	}
 
 	var audioBuf *uint8
@@ -205,6 +208,67 @@ func (m *Main) loadIntroResources() error {
 	m.IntroAudioStream = stream
 	m.IntroAudioBuf = unsafe.Slice(audioBuf, audioLen)
 	m.IntroAudioDev = dev
+
+	return nil
+}
+
+func (m *Main) loadIntroPNG() error {
+	file, err := os.Open("assets/image/trep.png")
+	if err != nil {
+		return fmt.Errorf("failed to open trep.png: %w", err)
+	}
+	defer file.Close()
+
+	// Decode the image
+	img, _, err := image.Decode(file)
+	if err != nil {
+		return fmt.Errorf("failed to decode trep.png: %w", err)
+	}
+
+	bounds := img.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+
+	// Create SDL texture with proper blend mode for transparency
+	m.IntroTexture = sdl.CreateTexture(m.Renderer, sdl.PixelFormatARGB8888, sdl.TextureAccessStatic, int32(width), int32(height))
+	if m.IntroTexture == nil {
+		return fmt.Errorf("failed to create texture: %s", sdl.GetError())
+	}
+
+	// Set proper blend mode for transparency
+	sdl.SetTextureBlendMode(m.IntroTexture, sdl.BlendModeBlend)
+
+	// Upload fixed image data
+	return m.uploadFixedImageToTexture(img, m.IntroTexture)
+}
+
+func (m *Main) uploadRawImageToTexture(img image.Image, texture *sdl.Texture) error {
+	bounds := img.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+
+	// Create raw RGBA pixel data
+	pixels := make([]uint8, width*height*4)
+
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			// Get the original color without any conversion
+			c := img.At(x, y)
+			r, g, b, a := c.RGBA()
+
+			idx := (y*width + x) * 4
+			pixels[idx] = uint8(r >> 8)   // Red
+			pixels[idx+1] = uint8(g >> 8) // Green
+			pixels[idx+2] = uint8(b >> 8) // Blue
+			pixels[idx+3] = uint8(a >> 8) // Alpha
+		}
+	}
+
+	// Upload pixels to texture
+	success := sdl.UpdateTexture(texture, nil, unsafe.Pointer(&pixels[0]), int32(width*4))
+	if !success {
+		return fmt.Errorf("failed to update texture: %s", sdl.GetError())
+	}
 
 	return nil
 }
@@ -270,6 +334,76 @@ func (m *Main) uploadImageToTexture(img image.Image, texture *sdl.Texture) error
 	return nil
 }
 
+func (m *Main) uploadFixedImageToTexture(img image.Image, texture *sdl.Texture) error {
+	bounds := img.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+
+	// Create ARGB pixel data (note: ARGB format for SDL)
+	pixels := make([]uint8, width*height*4)
+
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			// Get color as RGBA
+			c := color.RGBAModel.Convert(img.At(x, y)).(color.RGBA)
+
+			idx := (y*width + x) * 4
+			// ARGB8888 format: Alpha, Red, Green, Blue
+			pixels[idx] = c.A   // Alpha
+			pixels[idx+1] = c.R // Red
+			pixels[idx+2] = c.G // Green
+			pixels[idx+3] = c.B // Blue
+		}
+	}
+
+	// Upload pixels to texture
+	success := sdl.UpdateTexture(texture, nil, unsafe.Pointer(&pixels[0]), int32(width*4))
+	if !success {
+		return fmt.Errorf("failed to update texture: %s", sdl.GetError())
+	}
+
+	return nil
+}
+
+func (m *Main) renderIntroPNG(dstRect *sdl.FRect) error {
+	// Completely reset renderer state
+	sdl.SetRenderDrawColor(m.Renderer, 255, 255, 255, 255)
+	sdl.SetRenderDrawBlendMode(m.Renderer, sdl.BlendModeBlend)
+
+	// Completely reset texture state
+	sdl.SetTextureColorMod(m.IntroTexture, 255, 255, 255)
+	sdl.SetTextureAlphaMod(m.IntroTexture, 255)
+	sdl.SetTextureBlendMode(m.IntroTexture, sdl.BlendModeBlend)
+
+	// Render texture
+	success := sdl.RenderTexture(m.Renderer, m.IntroTexture, nil, dstRect)
+	if !success {
+		return fmt.Errorf("failed to render intro PNG: %s", sdl.GetError())
+	}
+
+	return nil
+}
+
+func (m *Main) updateMenu(deltaSeconds float64) error {
+	// Get mouse state
+	var mouseX, mouseY float32
+	mouseButtons := sdl.GetMouseState(&mouseX, &mouseY)
+	mousePressed := mouseButtons&sdl.ButtonLMask != 0
+
+	// Update menu
+	m.MainMenu.Update(deltaSeconds, int(mouseX), int(mouseY), mousePressed)
+
+	// Check menu state
+	if m.MainMenu.ShouldStartGame() {
+		m.GameMode = GameModeGame
+		m.MainMenu.Reset()
+	} else if m.MainMenu.ShouldQuit() {
+		m.Running = false
+	}
+
+	return nil
+}
+
 func (m *Main) updateIntroScreen(deltaSeconds float64) {
 	m.IntroTimer += deltaSeconds
 
@@ -290,6 +424,7 @@ func (m *Main) updateIntroScreen(deltaSeconds float64) {
 	case IntroStateShowImage:
 		if m.IntroTimer >= introImageDuration {
 			m.IntroState = IntroStateComplete
+			m.GameMode = GameModeMenu // Transition to menu after intro
 		}
 	}
 }
@@ -330,9 +465,10 @@ func (m *Main) renderIntroScreen() error {
 			H: imageSize,
 		}
 
-		success := sdl.RenderTexture(m.Renderer, m.IntroTexture, nil, dstRect)
-		if !success {
-			return fmt.Errorf("failed to render intro texture: %s", sdl.GetError())
+		// Render PNG with dedicated function
+		err := m.renderIntroPNG(dstRect)
+		if err != nil {
+			return err
 		}
 	}
 
@@ -354,26 +490,37 @@ func (m *Main) mainLoop() error {
 
 		deltaSeconds := float64(delta.Nanoseconds()) / 1_000_000_000.0
 
-		// Handle intro screen logic
-		if m.IntroState != IntroStateComplete {
+		// Handle different game modes
+		switch m.GameMode {
+		case GameModeIntro:
 			m.updateIntroScreen(deltaSeconds)
-		} else {
-			// Update game state only after intro is complete
+		case GameModeMenu:
+			err = m.updateMenu(deltaSeconds)
+			if err != nil {
+				return fmt.Errorf("error while updating menu: %w", err)
+			}
+		case GameModeGame:
 			m.GameState.Update(deltaSeconds)
 		}
 
 		m.clear()
 
-		// Render intro screen or game
-		if m.IntroState != IntroStateComplete {
+		// Render different game modes
+		switch m.GameMode {
+		case GameModeIntro:
 			err = m.renderIntroScreen()
 			if err != nil {
 				return fmt.Errorf("error while rendering intro screen: %w", err)
 			}
-		} else {
+		case GameModeMenu:
+			err = m.MainMenu.Render()
+			if err != nil {
+				return fmt.Errorf("error while rendering menu: %w", err)
+			}
+		case GameModeGame:
 			err = m.RenderManager.Render(m.Renderer)
 			if err != nil {
-				return fmt.Errorf("error while rendering: %w", err)
+				return fmt.Errorf("error while rendering game: %w", err)
 			}
 		}
 
@@ -426,6 +573,11 @@ func (m *Main) cleanup() {
 		m.IntroTexture = nil
 	}
 
+	// Clean up menu resources
+	if m.MainMenu != nil {
+		m.MainMenu.Cleanup()
+	}
+
 	// Clean up audio resources
 	if m.IntroAudioDev != 0 {
 		sdlCloseAudioDevice(m.IntroAudioDev)
@@ -457,5 +609,11 @@ func (m *Main) toggleHitSound() error {
 func (m *Main) onWindowResize(newWidth, newHeight int) error {
 	// Update GameState with new window dimensions
 	m.GameState.UpdateWindowSize(float64(newWidth), float64(newHeight))
+
+	// Update MainMenu with new window dimensions
+	if m.MainMenu != nil {
+		m.MainMenu.UpdateWindowSize(float64(newWidth), float64(newHeight))
+	}
+
 	return nil
 }

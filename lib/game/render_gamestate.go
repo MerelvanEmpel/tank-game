@@ -146,7 +146,7 @@ func (gsr *GameStateRenderer) renderTank(renderer *sdl.Renderer, tank *Tank, ind
 		tankName = fmt.Sprintf("Tank %d", index+1)
 	}
 
-	debugText := fmt.Sprintf("%s - HP:%d", tankName, tank.Health)
+	debugText := fmt.Sprintf("%s - HP:%d", tankName, tank.GetHealth())
 	debugOffsetX := 30.0 * gsr.gameState.ScaleX
 	debugOffsetY := -10.0 * gsr.gameState.ScaleY
 	sdl.RenderDebugText(renderer, float32(screenX+debugOffsetX), float32(screenY+debugOffsetY), debugText)
@@ -200,7 +200,7 @@ func (gsr *GameStateRenderer) renderHealthBar(renderer *sdl.Renderer, tank *Tank
 	sdl.RenderFillRect(renderer, bgRect)
 
 	// Health (green)
-	healthPercent := float32(tank.Health) / float32(tank.MaxHealth)
+	healthPercent := float32(tank.GetHealth()) / float32(tank.GetMaxHealth())
 	healthWidth := scaledBarWidth * healthPercent
 
 	sdl.SetRenderDrawColor(renderer, 0, 255, 0, 255)

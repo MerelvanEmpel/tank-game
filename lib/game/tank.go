@@ -15,24 +15,24 @@ type Tank struct {
 
 	Velocity common.Vector2
 
-	// Game properties
-	Health           int
-	MaxHealth        int
+	// Game properties (private to prevent AI tampering)
+	health           int
+	maxHealth        int
 	Speed            float64
 	ViewRange        float64
-	ProjectileDamage int
+	projectileDamage int
 
-	// Physics
-	MaxSpeed      float64
+	// Physics (private to prevent AI tampering)
+	maxSpeed      float64
 	Acceleration  float64
 	RotationSpeed float64
 
 	// State
 	IsAlive bool
 
-	// Firing system
-	FireCooldown    float64
-	MaxFireCooldown float64
+	// Firing system (private to prevent AI tampering)
+	fireCooldown    float64
+	maxFireCooldown float64
 }
 
 func NewTank(position common.Vector2, color common.Color) *Tank {
@@ -45,22 +45,22 @@ func NewTank(position common.Vector2, color common.Color) *Tank {
 		Velocity: common.Vector2{X: 0, Y: 0},
 
 		// Default game properties
-		Health:           100,
-		MaxHealth:        100,
+		health:           100,
+		maxHealth:        100,
 		Speed:            100,
 		ViewRange:        200,
-		ProjectileDamage: 5,
+		projectileDamage: 5,
 
 		// Default physics
-		MaxSpeed:      150,
+		maxSpeed:      150,
 		Acceleration:  300,
 		RotationSpeed: 3.14159, // 180 degrees per second
 
 		IsAlive: true,
 
 		// Firing system
-		FireCooldown:    0,
-		MaxFireCooldown: 0.5, // 0.5 seconds between shots
+		fireCooldown:    0,
+		maxFireCooldown: 0.5, // 0.5 seconds between shots
 	}
 }
 
@@ -79,10 +79,10 @@ func (t *Tank) Update(deltaTime float64) {
 	t.Velocity.Y *= friction
 
 	// Update fire cooldown
-	if t.FireCooldown > 0 {
-		t.FireCooldown -= deltaTime
-		if t.FireCooldown < 0 {
-			t.FireCooldown = 0
+	if t.fireCooldown > 0 {
+		t.fireCooldown -= deltaTime
+		if t.fireCooldown < 0 {
+			t.fireCooldown = 0
 		}
 	}
 }
@@ -102,9 +102,9 @@ func (t *Tank) MoveForward(deltaTime float64) {
 
 	// Limit to max speed
 	speed := math.Sqrt(t.Velocity.X*t.Velocity.X + t.Velocity.Y*t.Velocity.Y)
-	if speed > t.MaxSpeed {
-		t.Velocity.X = (t.Velocity.X / speed) * t.MaxSpeed
-		t.Velocity.Y = (t.Velocity.Y / speed) * t.MaxSpeed
+	if speed > t.maxSpeed {
+		t.Velocity.X = (t.Velocity.X / speed) * t.maxSpeed
+		t.Velocity.Y = (t.Velocity.Y / speed) * t.maxSpeed
 	}
 }
 
@@ -124,9 +124,9 @@ func (t *Tank) MoveBackward(deltaTime float64) {
 
 	// Limit to max speed
 	speed := math.Sqrt(t.Velocity.X*t.Velocity.X + t.Velocity.Y*t.Velocity.Y)
-	if speed > t.MaxSpeed {
-		t.Velocity.X = (t.Velocity.X / speed) * t.MaxSpeed
-		t.Velocity.Y = (t.Velocity.Y / speed) * t.MaxSpeed
+	if speed > t.maxSpeed {
+		t.Velocity.X = (t.Velocity.X / speed) * t.maxSpeed
+		t.Velocity.Y = (t.Velocity.Y / speed) * t.maxSpeed
 	}
 }
 
@@ -149,9 +149,9 @@ func (t *Tank) TakeDamage(damage int) {
 		return
 	}
 
-	t.Health -= damage
-	if t.Health <= 0 {
-		t.Health = 0
+	t.health -= damage
+	if t.health <= 0 {
+		t.health = 0
 		t.IsAlive = false
 	}
 }
@@ -165,11 +165,36 @@ func (t *Tank) GetBarrelEnd() common.Vector2 {
 }
 
 func (t *Tank) CanFire() bool {
-	return t.IsAlive && t.FireCooldown <= 0
+	return t.IsAlive && t.fireCooldown <= 0
 }
 
 func (t *Tank) StartFireCooldown() {
-	t.FireCooldown = t.MaxFireCooldown
+	t.fireCooldown = t.maxFireCooldown
+}
+
+// Getter methods for read-only access to private fields
+func (t *Tank) GetHealth() int {
+	return t.health
+}
+
+func (t *Tank) GetMaxHealth() int {
+	return t.maxHealth
+}
+
+func (t *Tank) GetProjectileDamage() int {
+	return t.projectileDamage
+}
+
+func (t *Tank) GetMaxSpeed() float64 {
+	return t.maxSpeed
+}
+
+func (t *Tank) GetFireCooldown() float64 {
+	return t.fireCooldown
+}
+
+func (t *Tank) GetMaxFireCooldown() float64 {
+	return t.maxFireCooldown
 }
 
 func (t *Tank) Render(surface *sdl.Surface) {
