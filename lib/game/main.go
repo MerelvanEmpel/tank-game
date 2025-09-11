@@ -2,7 +2,12 @@ package game
 
 import (
 	"fmt"
+	"image"
+	"image/color"
+	_ "image/png"
+	"os"
 	"time"
+	"unsafe"
 
 	"github.com/jupiterrider/purego-sdl3/sdl"
 )
@@ -18,6 +23,20 @@ const (
 	debug = true
 )
 
+// Intro screen states
+type IntroState int
+
+const (
+	IntroStateBlackScreen IntroState = iota
+	IntroStateShowImage
+	IntroStateComplete
+)
+
+const (
+	introBlackScreenDuration = 2.0 // seconds
+	introImageDuration       = 2.0 // seconds
+)
+
 type Main struct {
 	Window   *sdl.Window
 	Renderer *sdl.Renderer
@@ -29,6 +48,15 @@ type Main struct {
 
 	InputManager  *InputManager
 	RenderManager *RenderManager
+
+	// Intro screen state
+	IntroState       IntroState
+	IntroTimer       float64
+	IntroTexture     *sdl.Texture
+	IntroAudioStream *sdl.AudioStream
+	IntroAudioBuf    []byte
+	IntroAudioDev    sdl.AudioDeviceID
+	AudioPlayed      bool
 
 	// Game state
 	GameState    *GameState
@@ -43,8 +71,13 @@ func NewMain() *Main {
 
 		InputManager:  NewInputManager(),
 		RenderManager: NewRenderManager(),
-		GameState:     NewGameState(windowW, windowH),
-		GameMap:       NewGameMap(),
+
+		// Initialize intro screen state
+		IntroState: IntroStateBlackScreen,
+		IntroTimer: 0.0,
+
+		GameState: NewGameState(windowW, windowH),
+		GameMap:   NewGameMap(),
 	}
 }
 
@@ -89,7 +122,150 @@ func (m *Main) Run() error {
 	m.RenderManager.AddRenderer(NewMapRenderer(m.GameMap, m.GameState))
 	m.RenderManager.AddRenderer(NewGameStateRenderer(m.GameState, m.TankTextures))
 
-	return m.mainLoop()
+	// Load intro screen resources
+	err = m.loadIntroResources()
+	if err != nil {
+		return fmt.Errorf("failed to load intro resources: %w", err)
+	}
+
+	// Run the main loop
+	err = m.mainLoop()
+
+	// Clean up resources
+	m.cleanup()
+
+	return err
+}
+
+func (m *Main) loadIntroResources() error {
+	// Load intro texture (trep.png) using the same approach as TankTextures
+	file, err := os.Open("assets/image/trep.png")
+	if err != nil {
+		return fmt.Errorf("failed to open trep.png: %w", err)
+	}
+	defer file.Close()
+
+	// Decode the image
+	img, _, err := image.Decode(file)
+	if err != nil {
+		return fmt.Errorf("failed to decode trep.png: %w", err)
+	}
+
+	bounds := img.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+
+	// Create SDL texture
+	m.IntroTexture = sdl.CreateTexture(m.Renderer, sdl.PixelFormatRGBA8888, sdl.TextureAccessStatic, int32(width), int32(height))
+	if m.IntroTexture == nil {
+		return fmt.Errorf("failed to create texture: %s", sdl.GetError())
+	}
+
+	// Convert image to RGBA format and upload to texture
+	err = m.uploadImageToTexture(img, m.IntroTexture)
+	if err != nil {
+		return fmt.Errorf("failed to upload image to texture: %w", err)
+	}
+
+	var audioBuf *uint8
+	var audioLen uint32
+	spec := sdl.AudioSpec{}
+	if !sdlLoadWAV("assets/sound/intro.wav", &spec, &audioBuf, &audioLen) {
+		return fmt.Errorf("failed to load WAV: %s", sdl.GetError())
+	}
+
+	// Create audio stream using SDL 3 API
+	stream := sdlOpenAudioDeviceStream(sdl.AudioDeviceDefaultPlayback, &spec, 0, nil)
+	if stream == nil {
+		return fmt.Errorf("failed to open audio device stream: %s", sdl.GetError())
+	}
+
+	// Get the device ID from the stream
+	dev := sdlGetAudioStreamDevice(stream)
+
+	m.IntroAudioStream = stream
+	m.IntroAudioBuf = unsafe.Slice(audioBuf, audioLen)
+	m.IntroAudioDev = dev
+
+	return nil
+}
+
+func (m *Main) uploadImageToTexture(img image.Image, texture *sdl.Texture) error {
+	bounds := img.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+
+	// Create RGBA pixel data
+	pixels := make([]uint8, width*height*4)
+
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			c := color.RGBAModel.Convert(img.At(x, y)).(color.RGBA)
+			idx := (y*width + x) * 4
+			pixels[idx] = c.R   // Red
+			pixels[idx+1] = c.G // Green
+			pixels[idx+2] = c.B // Blue
+			pixels[idx+3] = c.A // Alpha
+		}
+	}
+
+	// Upload pixels to texture
+	success := sdl.UpdateTexture(texture, nil, unsafe.Pointer(&pixels[0]), int32(width*4))
+	if !success {
+		return fmt.Errorf("failed to update texture: %s", sdl.GetError())
+	}
+
+	return nil
+}
+
+func (m *Main) updateIntroScreen(deltaSeconds float64) {
+	m.IntroTimer += deltaSeconds
+
+	switch m.IntroState {
+	case IntroStateBlackScreen:
+		if m.IntroTimer >= introBlackScreenDuration {
+			m.IntroState = IntroStateShowImage
+			m.IntroTimer = 0.0
+			// Play intro sound using SDL 3 audio stream API
+			if m.IntroAudioStream != nil && !m.AudioPlayed {
+				// Put audio data into the stream
+				sdlPutAudioStreamData(m.IntroAudioStream, unsafe.Pointer(&m.IntroAudioBuf[0]), len(m.IntroAudioBuf))
+				// Resume the audio device to start playback
+				sdlResumeAudioDevice(m.IntroAudioDev)
+				m.AudioPlayed = true
+			}
+		}
+	case IntroStateShowImage:
+		if m.IntroTimer >= introImageDuration {
+			m.IntroState = IntroStateComplete
+		}
+	}
+}
+
+func (m *Main) renderIntroScreen() error {
+	// The screen is already cleared to black in clear()
+
+	// Only render the image if we're in the show image state
+	if m.IntroState == IntroStateShowImage && m.IntroTexture != nil {
+		// Center the 64x64 image on the screen
+		imageSize := int32(64)
+		x := (windowW - imageSize) / 2
+		y := (windowH - imageSize) / 2
+
+		dstRect := &sdl.FRect{
+			X: float32(x),
+			Y: float32(y),
+			W: float32(imageSize),
+			H: float32(imageSize),
+		}
+
+		success := sdl.RenderTexture(m.Renderer, m.IntroTexture, nil, dstRect)
+		if !success {
+			return fmt.Errorf("failed to render intro texture: %s", sdl.GetError())
+		}
+	}
+
+	return nil
 }
 
 func (m *Main) mainLoop() error {
@@ -105,15 +281,29 @@ func (m *Main) mainLoop() error {
 			return fmt.Errorf("error while handling events: %w", err)
 		}
 
-		// Update game state
 		deltaSeconds := float64(delta.Nanoseconds()) / 1_000_000_000.0
-		m.GameState.Update(deltaSeconds)
+
+		// Handle intro screen logic
+		if m.IntroState != IntroStateComplete {
+			m.updateIntroScreen(deltaSeconds)
+		} else {
+			// Update game state only after intro is complete
+			m.GameState.Update(deltaSeconds)
+		}
 
 		m.clear()
 
-		err = m.RenderManager.Render(m.Renderer)
-		if err != nil {
-			return fmt.Errorf("error while rendering: %w", err)
+		// Render intro screen or game
+		if m.IntroState != IntroStateComplete {
+			err = m.renderIntroScreen()
+			if err != nil {
+				return fmt.Errorf("error while rendering intro screen: %w", err)
+			}
+		} else {
+			err = m.RenderManager.Render(m.Renderer)
+			if err != nil {
+				return fmt.Errorf("error while rendering: %w", err)
+			}
 		}
 
 		err = m.flip()
@@ -156,6 +346,26 @@ func (m *Main) flip() error {
 func (m *Main) quit() error {
 	m.Running = false
 	return nil
+}
+
+func (m *Main) cleanup() {
+	// Clean up intro resources
+	if m.IntroTexture != nil {
+		sdl.DestroyTexture(m.IntroTexture)
+		m.IntroTexture = nil
+	}
+
+	// Clean up audio resources
+	if m.IntroAudioDev != 0 {
+		sdlCloseAudioDevice(m.IntroAudioDev)
+		m.IntroAudioDev = 0
+	}
+	if len(m.IntroAudioBuf) > 0 {
+		// Free the audio buffer that was allocated by SDL_LoadWAV
+		sdlFree(unsafe.Pointer(&m.IntroAudioBuf[0]))
+		m.IntroAudioBuf = nil
+	}
+	m.IntroAudioStream = nil
 }
 
 func (m *Main) toggleFullscreen() error {
