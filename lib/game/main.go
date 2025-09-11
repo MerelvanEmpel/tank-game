@@ -58,6 +58,12 @@ type Main struct {
 	IntroAudioDev    sdl.AudioDeviceID
 	AudioPlayed      bool
 
+	// Hit sound state
+	HitAudioStream  *sdl.AudioStream
+	HitAudioBuf     []byte
+	HitAudioDev     sdl.AudioDeviceID
+	HitSoundEnabled bool
+
 	// Game state
 	GameState    *GameState
 	GameMap      *GameMap
@@ -75,6 +81,9 @@ func NewMain() *Main {
 		// Initialize intro screen state
 		IntroState: IntroStateBlackScreen,
 		IntroTimer: 0.0,
+
+		// Hit sound is disabled by default
+		HitSoundEnabled: false,
 
 		GameState: NewGameState(windowW, windowH),
 		GameMap:   NewGameMap(),
@@ -96,6 +105,7 @@ func (m *Main) Run() error {
 	m.InputManager.AddHandler(NewQuitInputHandler(m.quit))
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeEscape, m.quit))
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeF11, m.toggleFullscreen))
+	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeMinus, m.toggleHitSound))
 	m.InputManager.AddHandler(NewWindowResizeInputHandler(m.onWindowResize))
 
 	// Load the game map
@@ -114,6 +124,9 @@ func (m *Main) Run() error {
 	// Set the map reference in GameState
 	m.GameState.SetGameMap(m.GameMap)
 
+	// Set the hit sound callback
+	m.GameState.HitSoundCallback = m.playHitSound
+
 	//if debug {
 	//	m.RenderManager.AddRenderer(NewFPSRenderer(m.Font, common.NewColorWhite()))
 	//}
@@ -126,6 +139,12 @@ func (m *Main) Run() error {
 	err = m.loadIntroResources()
 	if err != nil {
 		return fmt.Errorf("failed to load intro resources: %w", err)
+	}
+
+	// Load hit sound
+	err = m.loadHitSound()
+	if err != nil {
+		return fmt.Errorf("failed to load hit sound: %w", err)
 	}
 
 	// Run the main loop
@@ -188,6 +207,39 @@ func (m *Main) loadIntroResources() error {
 	m.IntroAudioDev = dev
 
 	return nil
+}
+
+func (m *Main) loadHitSound() error {
+	var audioBuf *uint8
+	var audioLen uint32
+	spec := sdl.AudioSpec{}
+	if !sdlLoadWAV("assets/sound/hit.wav", &spec, &audioBuf, &audioLen) {
+		return fmt.Errorf("failed to load hit.wav: %s", sdl.GetError())
+	}
+
+	// Create audio stream using SDL 3 API
+	stream := sdlOpenAudioDeviceStream(sdl.AudioDeviceDefaultPlayback, &spec, 0, nil)
+	if stream == nil {
+		return fmt.Errorf("failed to open hit audio device stream: %s", sdl.GetError())
+	}
+
+	// Get the device ID from the stream
+	dev := sdlGetAudioStreamDevice(stream)
+
+	m.HitAudioStream = stream
+	m.HitAudioBuf = unsafe.Slice(audioBuf, audioLen)
+	m.HitAudioDev = dev
+
+	return nil
+}
+
+func (m *Main) playHitSound() {
+	if m.HitSoundEnabled && m.HitAudioStream != nil {
+		// Put audio data into the stream
+		sdlPutAudioStreamData(m.HitAudioStream, unsafe.Pointer(&m.HitAudioBuf[0]), len(m.HitAudioBuf))
+		// Resume the audio device to start playback
+		sdlResumeAudioDevice(m.HitAudioDev)
+	}
 }
 
 func (m *Main) uploadImageToTexture(img image.Image, texture *sdl.Texture) error {
@@ -389,6 +441,16 @@ func (m *Main) cleanup() {
 
 func (m *Main) toggleFullscreen() error {
 	sdl.SetWindowFullscreen(m.Window, sdl.GetWindowFlags(m.Window)&sdl.WindowFullscreen == sdl.WindowFullscreen)
+	return nil
+}
+
+func (m *Main) toggleHitSound() error {
+	m.HitSoundEnabled = !m.HitSoundEnabled
+	if m.HitSoundEnabled {
+		fmt.Println("Hit sound enabled")
+	} else {
+		fmt.Println("Hit sound disabled")
+	}
 	return nil
 }
 

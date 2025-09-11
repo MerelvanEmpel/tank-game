@@ -28,6 +28,9 @@ type GameState struct {
 
 	// Map reference for collision detection
 	GameMap *GameMap
+
+	// Callback for playing hit sound
+	HitSoundCallback func()
 }
 
 func NewGameState(arenaWidth, arenaHeight float64) *GameState {
@@ -140,6 +143,10 @@ func (gs *GameState) Update(deltaTime float64) {
 		for _, tank := range gs.Tanks {
 			if projectile.CheckCollisionWithTank(tank) {
 				tank.TakeDamage(projectile.Damage)
+				// Play hit sound
+				if gs.HitSoundCallback != nil {
+					gs.HitSoundCallback()
+				}
 				projectile.IsActive = false
 				break
 			}
