@@ -154,32 +154,23 @@ func (gs *GameState) keepTankInBounds(tank *Tank) {
 		tank.Velocity.Y = 0
 	}
 
-	// Check water collision and push tank back if in water
+	// Check water collision and treat it as a solid surface
 	if gs.GameMap != nil && !gs.GameMap.IsValidTankPosition(tank.Position, tankRadius) {
-		// Find nearest valid position by trying different directions
-		found := false
-		maxSearchDistance := 50.0
+		// Calculate the previous valid position (before this frame's movement)
+		prevX := tank.Position.X - tank.Velocity.X*0.016 // Approximate previous position
+		prevY := tank.Position.Y - tank.Velocity.Y*0.016
+		prevPos := common.Vector2{X: prevX, Y: prevY}
 
-		for distance := 5.0; distance <= maxSearchDistance && !found; distance += 5.0 {
-			for angle := 0.0; angle < 2*math.Pi; angle += math.Pi / 4 {
-				testX := tank.Position.X + math.Cos(angle)*distance
-				testY := tank.Position.Y + math.Sin(angle)*distance
-				testPos := common.Vector2{X: testX, Y: testY}
-
-				// Keep within bounds
-				if testX >= tankRadius && testX <= gs.ArenaWidth-tankRadius &&
-					testY >= tankRadius && testY <= gs.ArenaHeight-tankRadius {
-
-					if gs.GameMap.IsValidTankPosition(testPos, tankRadius) {
-						tank.Position = testPos
-						tank.Velocity.X = 0
-						tank.Velocity.Y = 0
-						found = true
-						break
-					}
-				}
-			}
+		// If the previous position was valid, move back to it
+		if gs.GameMap.IsValidTankPosition(prevPos, tankRadius) &&
+			prevX >= tankRadius && prevX <= gs.ArenaWidth-tankRadius &&
+			prevY >= tankRadius && prevY <= gs.ArenaHeight-tankRadius {
+			tank.Position = prevPos
 		}
+
+		// Stop the tank's velocity (like hitting a solid wall)
+		tank.Velocity.X = 0
+		tank.Velocity.Y = 0
 	}
 }
 
