@@ -10,9 +10,17 @@ type GameState struct {
 	Projectiles   []*Projectile
 	AIControllers []*AIController
 
-	// Arena bounds
+	// Arena bounds (logical game world dimensions)
 	ArenaWidth  float64
 	ArenaHeight float64
+
+	// Current window dimensions
+	WindowWidth  float64
+	WindowHeight float64
+
+	// Scaling factors for coordinate transformation
+	ScaleX float64
+	ScaleY float64
 
 	// Game state
 	GameTime  float64
@@ -29,6 +37,10 @@ func NewGameState(arenaWidth, arenaHeight float64) *GameState {
 		AIControllers: make([]*AIController, 0),
 		ArenaWidth:    arenaWidth,
 		ArenaHeight:   arenaHeight,
+		WindowWidth:   arenaWidth, // Initialize with arena dimensions
+		WindowHeight:  arenaHeight,
+		ScaleX:        1.0, // No scaling initially
+		ScaleY:        1.0,
 		GameTime:      0,
 		IsRunning:     true,
 		GameMap:       nil, // Will be set by main
@@ -37,6 +49,25 @@ func NewGameState(arenaWidth, arenaHeight float64) *GameState {
 
 func (gs *GameState) SetGameMap(gameMap *GameMap) {
 	gs.GameMap = gameMap
+}
+
+func (gs *GameState) UpdateWindowSize(newWidth, newHeight float64) {
+	gs.WindowWidth = newWidth
+	gs.WindowHeight = newHeight
+
+	// Calculate scaling factors to maintain aspect ratio
+	gs.ScaleX = newWidth / gs.ArenaWidth
+	gs.ScaleY = newHeight / gs.ArenaHeight
+}
+
+// Transform game coordinates to screen coordinates
+func (gs *GameState) GameToScreen(gameX, gameY float64) (float64, float64) {
+	return gameX * gs.ScaleX, gameY * gs.ScaleY
+}
+
+// Transform screen coordinates to game coordinates
+func (gs *GameState) ScreenToGame(screenX, screenY float64) (float64, float64) {
+	return screenX / gs.ScaleX, screenY / gs.ScaleY
 }
 
 func (gs *GameState) AddTank(tank *Tank) {

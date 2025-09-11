@@ -105,25 +105,44 @@ func (gm *GameMap) IsValidTankPosition(position common.Vector2, tankRadius float
 }
 
 func (gm *GameMap) Render(renderer *sdl.Renderer) error {
+	return gm.RenderScaled(renderer, 1.0, 1.0, float64(gm.width), float64(gm.height))
+}
+
+func (gm *GameMap) RenderScaled(renderer *sdl.Renderer, scaleX, scaleY, windowWidth, windowHeight float64) error {
 	// Draw a simple background instead of pixel-by-pixel
-	// Green background for land
+	// Green background for land - fill entire window
 	sdl.SetRenderDrawColor(renderer, 106, 130, 89, 255) // Green-ish color from map
-	rect := &sdl.FRect{X: 0, Y: 0, W: float32(gm.width), H: float32(gm.height)}
+	rect := &sdl.FRect{X: 0, Y: 0, W: float32(windowWidth), H: float32(windowHeight)}
 	sdl.RenderFillRect(renderer, rect)
 
 	// Draw simplified water areas (just some blue rectangles to represent rivers)
 	sdl.SetRenderDrawColor(renderer, 0x4d, 0x6a, 0x78, 255) // Water color
 
-	// Main river (approximate based on typical map layout)
-	waterRect1 := &sdl.FRect{X: 200, Y: 150, W: 150, H: 200}
+	// Main river (approximate based on typical map layout) - scaled
+	waterRect1 := &sdl.FRect{
+		X: float32(200 * scaleX),
+		Y: float32(150 * scaleY),
+		W: float32(150 * scaleX),
+		H: float32(200 * scaleY),
+	}
 	sdl.RenderFillRect(renderer, waterRect1)
 
-	// River branch
-	waterRect2 := &sdl.FRect{X: 300, Y: 100, W: 100, H: 100}
+	// River branch - scaled
+	waterRect2 := &sdl.FRect{
+		X: float32(300 * scaleX),
+		Y: float32(100 * scaleY),
+		W: float32(100 * scaleX),
+		H: float32(100 * scaleY),
+	}
 	sdl.RenderFillRect(renderer, waterRect2)
 
-	// Another water area
-	waterRect3 := &sdl.FRect{X: 450, Y: 200, W: 80, H: 150}
+	// Another water area - scaled
+	waterRect3 := &sdl.FRect{
+		X: float32(450 * scaleX),
+		Y: float32(200 * scaleY),
+		W: float32(80 * scaleX),
+		H: float32(150 * scaleY),
+	}
 	sdl.RenderFillRect(renderer, waterRect3)
 
 	return nil

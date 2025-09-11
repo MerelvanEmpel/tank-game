@@ -62,6 +62,7 @@ func (m *Main) Run() error {
 	m.InputManager.AddHandler(NewQuitInputHandler(m.quit))
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeEscape, m.quit))
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeF11, m.toggleFullscreen))
+	m.InputManager.AddHandler(NewWindowResizeInputHandler(m.onWindowResize))
 
 	// Load the game map
 	err := m.GameMap.Load(m.Renderer, "assets/image/map.png")
@@ -77,7 +78,7 @@ func (m *Main) Run() error {
 	//}
 
 	// Add renderers in order (map first, then game objects)
-	m.RenderManager.AddRenderer(NewMapRenderer(m.GameMap))
+	m.RenderManager.AddRenderer(NewMapRenderer(m.GameMap, m.GameState))
 	m.RenderManager.AddRenderer(NewGameStateRenderer(m.GameState))
 
 	return m.mainLoop()
@@ -151,5 +152,11 @@ func (m *Main) quit() error {
 
 func (m *Main) toggleFullscreen() error {
 	sdl.SetWindowFullscreen(m.Window, sdl.GetWindowFlags(m.Window)&sdl.WindowFullscreen == sdl.WindowFullscreen)
+	return nil
+}
+
+func (m *Main) onWindowResize(newWidth, newHeight int) error {
+	// Update GameState with new window dimensions
+	m.GameState.UpdateWindowSize(float64(newWidth), float64(newHeight))
 	return nil
 }

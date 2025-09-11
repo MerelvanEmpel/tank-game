@@ -46,69 +46,87 @@ func (gsr *GameStateRenderer) Render(renderer *sdl.Renderer) error {
 }
 
 func (gsr *GameStateRenderer) renderTank(renderer *sdl.Renderer, tank *Tank, index int) error {
+	// Transform tank position to screen coordinates
+	screenX, screenY := gsr.gameState.GameToScreen(tank.Position.X, tank.Position.Y)
+
 	// Tank body
 	c := tank.Color.ToSDL()
 	sdl.SetRenderDrawColor(renderer, c.R, c.G, c.B, c.A)
 
-	tankSize := float32(25)
+	// Scale tank size based on current scaling factors
+	baseTankSize := 25.0
+	scaledTankSize := float32(baseTankSize * gsr.gameState.ScaleX)
 	tankRect := &sdl.FRect{
-		X: float32(tank.Position.X) - tankSize/2,
-		Y: float32(tank.Position.Y) - tankSize/2,
-		W: tankSize,
-		H: tankSize,
+		X: float32(screenX) - scaledTankSize/2,
+		Y: float32(screenY) - scaledTankSize/2,
+		W: scaledTankSize,
+		H: scaledTankSize,
 	}
 	sdl.RenderFillRect(renderer, tankRect)
 
 	// Tank barrel (single line showing tank direction and barrel)
-	barrelLength := float32(20)
-	barrelEndX := float32(tank.Position.X) + float32(math.Cos(tank.Rotation))*barrelLength
-	barrelEndY := float32(tank.Position.Y) + float32(math.Sin(tank.Rotation))*barrelLength
+	baseBarrelLength := 20.0
+	scaledBarrelLength := float32(baseBarrelLength * gsr.gameState.ScaleX)
+	barrelEndX := float32(screenX) + float32(math.Cos(tank.Rotation))*scaledBarrelLength
+	barrelEndY := float32(screenY) + float32(math.Sin(tank.Rotation))*scaledBarrelLength
 
 	c = tank.Color.ToSDL()
 	sdl.SetRenderDrawColor(renderer, c.R, c.G, c.B, c.A)
-	sdl.RenderLine(renderer, float32(tank.Position.X), float32(tank.Position.Y), barrelEndX, barrelEndY)
+	sdl.RenderLine(renderer, float32(screenX), float32(screenY), barrelEndX, barrelEndY)
 
 	// Health bar
-	gsr.renderHealthBar(renderer, tank)
+	gsr.renderHealthBar(renderer, tank, screenX, screenY)
 
 	// Debug info
 	debugText := fmt.Sprintf("Tank %d - HP:%d", index+1, tank.Health)
-	sdl.RenderDebugText(renderer, float32(tank.Position.X)+30, float32(tank.Position.Y)-10, debugText)
+	debugOffsetX := 30.0 * gsr.gameState.ScaleX
+	debugOffsetY := -10.0 * gsr.gameState.ScaleY
+	sdl.RenderDebugText(renderer, float32(screenX+debugOffsetX), float32(screenY+debugOffsetY), debugText)
 
 	return nil
 }
 
-func (gsr *GameStateRenderer) renderHealthBar(renderer *sdl.Renderer, tank *Tank) {
-	barWidth := float32(30)
-	barHeight := float32(4)
-	barX := float32(tank.Position.X) - barWidth/2
-	barY := float32(tank.Position.Y) - 20
+func (gsr *GameStateRenderer) renderHealthBar(renderer *sdl.Renderer, tank *Tank, screenX, screenY float64) {
+	baseBarWidth := 30.0
+	baseBarHeight := 4.0
+	baseBarOffsetY := -20.0
+
+	scaledBarWidth := float32(baseBarWidth * gsr.gameState.ScaleX)
+	scaledBarHeight := float32(baseBarHeight * gsr.gameState.ScaleY)
+	scaledBarOffsetY := float32(baseBarOffsetY * gsr.gameState.ScaleY)
+
+	barX := float32(screenX) - scaledBarWidth/2
+	barY := float32(screenY) + scaledBarOffsetY
 
 	// Background (red)
 	sdl.SetRenderDrawColor(renderer, 255, 0, 0, 255)
-	bgRect := &sdl.FRect{X: barX, Y: barY, W: barWidth, H: barHeight}
+	bgRect := &sdl.FRect{X: barX, Y: barY, W: scaledBarWidth, H: scaledBarHeight}
 	sdl.RenderFillRect(renderer, bgRect)
 
 	// Health (green)
 	healthPercent := float32(tank.Health) / float32(tank.MaxHealth)
-	healthWidth := barWidth * healthPercent
+	healthWidth := scaledBarWidth * healthPercent
 
 	sdl.SetRenderDrawColor(renderer, 0, 255, 0, 255)
-	healthRect := &sdl.FRect{X: barX, Y: barY, W: healthWidth, H: barHeight}
+	healthRect := &sdl.FRect{X: barX, Y: barY, W: healthWidth, H: scaledBarHeight}
 	sdl.RenderFillRect(renderer, healthRect)
 }
 
 func (gsr *GameStateRenderer) renderProjectile(renderer *sdl.Renderer, projectile *Projectile) error {
+	// Transform projectile position to screen coordinates
+	screenX, screenY := gsr.gameState.GameToScreen(projectile.Position.X, projectile.Position.Y)
+
 	// Render projectile as small yellow circle
 	sdl.SetRenderDrawColor(renderer, 255, 255, 0, 255) // Yellow
 
-	// Simple circle approximation using filled rect
-	size := float32(3)
+	// Scale projectile size based on current scaling factors
+	baseSize := 3.0
+	scaledSize := float32(baseSize * gsr.gameState.ScaleX)
 	projectileRect := &sdl.FRect{
-		X: float32(projectile.Position.X) - size/2,
-		Y: float32(projectile.Position.Y) - size/2,
-		W: size,
-		H: size,
+		X: float32(screenX) - scaledSize/2,
+		Y: float32(screenY) - scaledSize/2,
+		W: scaledSize,
+		H: scaledSize,
 	}
 	sdl.RenderFillRect(renderer, projectileRect)
 

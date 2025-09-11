@@ -5,17 +5,19 @@ import (
 )
 
 type MapRenderer struct {
-	gameMap *GameMap
+	gameMap   *GameMap
+	gameState *GameState
 }
 
-func NewMapRenderer(gameMap *GameMap) *MapRenderer {
+func NewMapRenderer(gameMap *GameMap, gameState *GameState) *MapRenderer {
 	return &MapRenderer{
-		gameMap: gameMap,
+		gameMap:   gameMap,
+		gameState: gameState,
 	}
 }
 
 func (mr *MapRenderer) Render(renderer *sdl.Renderer) error {
-	return mr.gameMap.Render(renderer)
+	return mr.gameMap.RenderScaled(renderer, mr.gameState.ScaleX, mr.gameState.ScaleY, mr.gameState.WindowWidth, mr.gameState.WindowHeight)
 }
 
 func (mr *MapRenderer) RenderLayer() float64 {
