@@ -91,8 +91,8 @@ func (mm *MainMenu) loadMenuBackground() error {
 	width := bounds.Dx()
 	height := bounds.Dy()
 
-	// Create SDL texture with proper format for transparency
-	mm.BackgroundTexture = sdl.CreateTexture(mm.renderer, sdl.PixelFormatARGB8888, sdl.TextureAccessStatic, int32(width), int32(height))
+	// Create SDL texture with standard RGBA format
+	mm.BackgroundTexture = sdl.CreateTexture(mm.renderer, sdl.PixelFormatRGBA8888, sdl.TextureAccessStatic, int32(width), int32(height))
 	if mm.BackgroundTexture == nil {
 		return fmt.Errorf("failed to create background texture: %s", sdl.GetError())
 	}
@@ -121,8 +121,8 @@ func (mm *MainMenu) loadButtonTexture() error {
 	width := bounds.Dx()
 	height := bounds.Dy()
 
-	// Create SDL texture with proper format for transparency
-	mm.ButtonTexture = sdl.CreateTexture(mm.renderer, sdl.PixelFormatARGB8888, sdl.TextureAccessStatic, int32(width), int32(height))
+	// Create SDL texture with standard RGBA format
+	mm.ButtonTexture = sdl.CreateTexture(mm.renderer, sdl.PixelFormatRGBA8888, sdl.TextureAccessStatic, int32(width), int32(height))
 	if mm.ButtonTexture == nil {
 		return fmt.Errorf("failed to create button texture: %s", sdl.GetError())
 	}
@@ -148,11 +148,11 @@ func (mm *MainMenu) uploadFixedImageToTexture(img image.Image, texture *sdl.Text
 			c := color.RGBAModel.Convert(img.At(x, y)).(color.RGBA)
 
 			idx := (y*width + x) * 4
-			// ARGB8888 format: Alpha, Red, Green, Blue
-			pixels[idx] = c.A   // Alpha
-			pixels[idx+1] = c.R // Red
-			pixels[idx+2] = c.G // Green
-			pixels[idx+3] = c.B // Blue
+			// RGBA8888 format: Red, Green, Blue, Alpha
+			pixels[idx] = c.R   // Red
+			pixels[idx+1] = c.G // Green
+			pixels[idx+2] = c.B // Blue
+			pixels[idx+3] = c.A // Alpha
 		}
 	}
 

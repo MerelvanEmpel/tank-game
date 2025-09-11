@@ -18,14 +18,14 @@ type Tank struct {
 	// Game properties (private to prevent AI tampering)
 	health           int
 	maxHealth        int
-	Speed            float64
-	ViewRange        float64
+	speed            float64
+	viewRange        float64
 	projectileDamage int
 
 	// Physics (private to prevent AI tampering)
 	maxSpeed      float64
-	Acceleration  float64
-	RotationSpeed float64
+	acceleration  float64
+	rotationSpeed float64
 
 	// State
 	IsAlive bool
@@ -47,14 +47,14 @@ func NewTank(position common.Vector2, color common.Color) *Tank {
 		// Default game properties
 		health:           100,
 		maxHealth:        100,
-		Speed:            100,
-		ViewRange:        200,
+		speed:            100,
+		viewRange:        200,
 		projectileDamage: 5,
 
 		// Default physics
 		maxSpeed:      150,
-		Acceleration:  300,
-		RotationSpeed: 3.14159, // 180 degrees per second
+		acceleration:  300,
+		rotationSpeed: 3.14159, // 180 degrees per second
 
 		IsAlive: true,
 
@@ -97,8 +97,8 @@ func (t *Tank) MoveForward(deltaTime float64) {
 	dy := math.Sin(t.Rotation)
 
 	// Apply acceleration in forward direction
-	t.Velocity.X += dx * t.Acceleration * deltaTime
-	t.Velocity.Y += dy * t.Acceleration * deltaTime
+	t.Velocity.X += dx * t.acceleration * deltaTime
+	t.Velocity.Y += dy * t.acceleration * deltaTime
 
 	// Limit to max speed
 	speed := math.Sqrt(t.Velocity.X*t.Velocity.X + t.Velocity.Y*t.Velocity.Y)
@@ -119,8 +119,8 @@ func (t *Tank) MoveBackward(deltaTime float64) {
 
 	// Apply acceleration in backward direction (slower)
 	backwardMultiplier := 0.5
-	t.Velocity.X += dx * t.Acceleration * backwardMultiplier * deltaTime
-	t.Velocity.Y += dy * t.Acceleration * backwardMultiplier * deltaTime
+	t.Velocity.X += dx * t.acceleration * backwardMultiplier * deltaTime
+	t.Velocity.Y += dy * t.acceleration * backwardMultiplier * deltaTime
 
 	// Limit to max speed
 	speed := math.Sqrt(t.Velocity.X*t.Velocity.X + t.Velocity.Y*t.Velocity.Y)
@@ -134,14 +134,14 @@ func (t *Tank) TurnLeft(deltaTime float64) {
 	if !t.IsAlive {
 		return
 	}
-	t.Rotation -= t.RotationSpeed * deltaTime
+	t.Rotation -= t.rotationSpeed * deltaTime
 }
 
 func (t *Tank) TurnRight(deltaTime float64) {
 	if !t.IsAlive {
 		return
 	}
-	t.Rotation += t.RotationSpeed * deltaTime
+	t.Rotation += t.rotationSpeed * deltaTime
 }
 
 func (t *Tank) TakeDamage(damage int) {
