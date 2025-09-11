@@ -130,7 +130,7 @@ func main() {
 		main.GameState.AddTank(tank)
 
 		aiInstance := constructor()
-		err := main.GameState.AddAI(aiInstance, tank)
+		err := main.GameState.AddAI(aiInstance, tank, name)
 		if err != nil {
 			panic(err)
 		}

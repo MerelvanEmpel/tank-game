@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"math"
+	"strings"
 
 	"github.com/jupiterrider/purego-sdl3/sdl"
 )
@@ -17,6 +18,24 @@ func NewGameStateRenderer(gameState *GameState, tankTextures *TankTextures) *Gam
 		gameState:    gameState,
 		tankTextures: tankTextures,
 	}
+}
+
+// formatAIName formats an AI registry name for display
+// Capitalizes the first letter and replaces underscores with spaces
+func formatAIName(name string) string {
+	if name == "" {
+		return name
+	}
+
+	// Replace underscores with spaces
+	formatted := strings.ReplaceAll(name, "_", " ")
+
+	// Capitalize the first letter
+	if len(formatted) > 0 {
+		formatted = strings.ToUpper(string(formatted[0])) + formatted[1:]
+	}
+
+	return formatted
 }
 
 func (gsr *GameStateRenderer) Render(renderer *sdl.Renderer) error {
@@ -118,8 +137,16 @@ func (gsr *GameStateRenderer) renderTank(renderer *sdl.Renderer, tank *Tank, ind
 	// Health bar
 	gsr.renderHealthBar(renderer, tank, screenX, screenY)
 
-	// Debug info
-	debugText := fmt.Sprintf("Tank %d - HP:%d", index+1, tank.Health)
+	// Debug info - use AI registry name instead of generic "Tank X"
+	var tankName string
+	if index < len(gsr.gameState.AIControllers) && gsr.gameState.AIControllers[index] != nil {
+		registryName := gsr.gameState.AIControllers[index].RegistryName
+		tankName = formatAIName(registryName)
+	} else {
+		tankName = fmt.Sprintf("Tank %d", index+1)
+	}
+
+	debugText := fmt.Sprintf("%s - HP:%d", tankName, tank.Health)
 	debugOffsetX := 30.0 * gsr.gameState.ScaleX
 	debugOffsetY := -10.0 * gsr.gameState.ScaleY
 	sdl.RenderDebugText(renderer, float32(screenX+debugOffsetX), float32(screenY+debugOffsetY), debugText)

@@ -26,16 +26,18 @@ type AI interface {
 
 // AIController manages an AI instance and its associated tank
 type AIController struct {
-	AI       AI
-	Tank     *Tank
-	Commands *Commands
+	AI           AI
+	Tank         *Tank
+	Commands     *Commands
+	RegistryName string // Store the registry name for display purposes
 }
 
-func NewAIController(ai AI, tank *Tank) *AIController {
+func NewAIController(ai AI, tank *Tank, registryName string) *AIController {
 	return &AIController{
-		AI:       ai,
-		Tank:     tank,
-		Commands: &Commands{},
+		AI:           ai,
+		Tank:         tank,
+		Commands:     &Commands{},
+		RegistryName: registryName,
 	}
 }
 

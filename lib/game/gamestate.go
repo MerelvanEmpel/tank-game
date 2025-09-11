@@ -74,8 +74,8 @@ func (gs *GameState) AddTank(tank *Tank) {
 	gs.Tanks = append(gs.Tanks, tank)
 }
 
-func (gs *GameState) AddAI(ai AI, tank *Tank) error {
-	controller := NewAIController(ai, tank)
+func (gs *GameState) AddAI(ai AI, tank *Tank, registryName string) error {
+	controller := NewAIController(ai, tank, registryName)
 	err := controller.Initialize(gs)
 	if err != nil {
 		return err

@@ -27,4 +27,5 @@ func init() {
 	RegisterAI("test_ai_6", func() game.AI { return NewTestAI6() })
 	RegisterAI("test_ai_7", func() game.AI { return NewTestAI7() })
 	RegisterAI("test_ai_8", func() game.AI { return NewTestAI8() })
+	RegisterAI("jasper_ai", func() game.AI { return NewAdvancedAI() })
 }
