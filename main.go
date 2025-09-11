@@ -70,8 +70,25 @@ func main() {
 		}
 
 		if !validPositionFound {
-			// Fallback to a safe position if we can't find a valid random one
-			randomPos = common.Vector2{X: 100 + float64(i*50), Y: 100}
+			// Fallback: try systematic grid search for a valid position
+			gridSize := 50.0
+			found := false
+
+			for gridY := tankRadius + gridSize; gridY < arenaHeight-tankRadius && !found; gridY += gridSize {
+				for gridX := tankRadius + gridSize; gridX < arenaWidth-tankRadius && !found; gridX += gridSize {
+					testPos := common.Vector2{X: gridX, Y: gridY}
+					if main.GameState.IsValidPosition(testPos, tankRadius) {
+						randomPos = testPos
+						found = true
+					}
+				}
+			}
+
+			// If still no valid position found, use a default safe position
+			// This should rarely happen unless the map is very crowded
+			if !found {
+				randomPos = common.Vector2{X: 100 + float64(i*50), Y: 100}
+			}
 		}
 
 		tank := game.NewTank(randomPos, colors[i])

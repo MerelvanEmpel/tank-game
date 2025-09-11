@@ -182,8 +182,24 @@ func (gs *GameState) IsValidPosition(position common.Vector2, tankRadius float64
 	}
 
 	// Check water collision if map is available
-	if gs.GameMap != nil {
-		return gs.GameMap.IsValidTankPosition(position, tankRadius)
+	if gs.GameMap != nil && !gs.GameMap.IsValidTankPosition(position, tankRadius) {
+		return false
+	}
+
+	// Check collision with existing tanks
+	minDistance := tankRadius * 2 // Minimum distance between tank centers
+	for _, tank := range gs.Tanks {
+		if !tank.IsAlive {
+			continue
+		}
+
+		dx := position.X - tank.Position.X
+		dy := position.Y - tank.Position.Y
+		distance := math.Sqrt(dx*dx + dy*dy)
+
+		if distance < minDistance {
+			return false
+		}
 	}
 
 	return true
