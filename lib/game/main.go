@@ -151,7 +151,7 @@ func (m *Main) Run() error {
 
 	// Add renderers in order (map first, then game objects)
 	m.RenderManager.AddRenderer(NewMapRenderer(m.GameMap, m.GameState))
-	m.RenderManager.AddRenderer(NewGameStateRenderer(m.GameState, m.TankTextures))
+	m.RenderManager.AddRenderer(NewGameStateRenderer(m.GameState, m.TankTextures, m.Renderer))
 
 	// Load intro screen resources
 	err = m.loadIntroResources()

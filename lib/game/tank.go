@@ -156,6 +156,17 @@ func (t *Tank) TakeDamage(damage int) {
 	}
 }
 
+func (t *Tank) AddHealth(amount int) {
+	if !t.IsAlive {
+		return
+	}
+
+	t.health += amount
+	if t.health > t.maxHealth {
+		t.health = t.maxHealth
+	}
+}
+
 func (t *Tank) GetBarrelEnd() common.Vector2 {
 	barrelLength := 25.0
 	return common.Vector2{
@@ -175,6 +186,10 @@ func (t *Tank) StartFireCooldown() {
 // Getter methods for read-only access to private fields
 func (t *Tank) GetHealth() int {
 	return t.health
+}
+
+func (t *Tank) GetPosition() common.Vector2 {
+	return t.Position
 }
 
 func (t *Tank) GetMaxHealth() int {

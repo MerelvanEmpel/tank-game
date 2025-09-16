@@ -2,8 +2,12 @@ package game
 
 import (
 	"fmt"
+	"image"
+	_ "image/png"
 	"math"
+	"os"
 	"strings"
+	"unsafe"
 
 	"github.com/jupiterrider/purego-sdl3/sdl"
 )
@@ -11,13 +15,78 @@ import (
 type GameStateRenderer struct {
 	gameState    *GameState
 	tankTextures *TankTextures
+	heartTexture *sdl.Texture
+	renderer     *sdl.Renderer
 }
 
-func NewGameStateRenderer(gameState *GameState, tankTextures *TankTextures) *GameStateRenderer {
-	return &GameStateRenderer{
+func NewGameStateRenderer(gameState *GameState, tankTextures *TankTextures, renderer *sdl.Renderer) *GameStateRenderer {
+	gsr := &GameStateRenderer{
 		gameState:    gameState,
 		tankTextures: tankTextures,
+		renderer:     renderer,
 	}
+
+	// Load heart texture
+	gsr.loadHeartTexture()
+
+	return gsr
+}
+
+func (gsr *GameStateRenderer) loadHeartTexture() error {
+	// Load the heart image file
+	file, err := os.Open("assets/image/heart.png")
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	// Decode the image
+	decodedImg, _, err := image.Decode(file)
+	if err != nil {
+		return err
+	}
+
+	bounds := decodedImg.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+
+	// Create SDL texture
+	gsr.heartTexture = sdl.CreateTexture(gsr.renderer, sdl.PixelFormatRGBA8888, sdl.TextureAccessStatic, int32(width), int32(height))
+	if gsr.heartTexture == nil {
+		return fmt.Errorf("failed to create heart texture: %s", sdl.GetError())
+	}
+
+	// Convert image to RGBA format and upload to texture
+	return gsr.uploadImageToTexture(decodedImg, gsr.heartTexture)
+}
+
+func (gsr *GameStateRenderer) uploadImageToTexture(img image.Image, texture *sdl.Texture) error {
+	bounds := img.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+
+	// Create RGBA pixel data
+	pixels := make([]uint8, width*height*4)
+
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			c := img.At(x, y)
+			r, g, b, a := c.RGBA()
+			idx := (y*width + x) * 4
+			pixels[idx] = uint8(r >> 8)   // Red
+			pixels[idx+1] = uint8(g >> 8) // Green
+			pixels[idx+2] = uint8(b >> 8) // Blue
+			pixels[idx+3] = uint8(a >> 8) // Alpha
+		}
+	}
+
+	// Upload pixels to texture
+	success := sdl.UpdateTexture(texture, nil, unsafe.Pointer(&pixels[0]), int32(width*4))
+	if !success {
+		return fmt.Errorf("failed to update texture: %s", sdl.GetError())
+	}
+
+	return nil
 }
 
 // formatAIName formats an AI registry name for display
@@ -61,6 +130,12 @@ func (gsr *GameStateRenderer) Render(renderer *sdl.Renderer) error {
 		if err != nil {
 			return err
 		}
+	}
+
+	// Render health popups
+	err := gsr.renderHealthPopups(renderer)
+	if err != nil {
+		return err
 	}
 
 	return nil
@@ -227,6 +302,68 @@ func (gsr *GameStateRenderer) renderProjectile(renderer *sdl.Renderer, projectil
 	sdl.RenderFillRect(renderer, projectileRect)
 
 	return nil
+}
+
+func (gsr *GameStateRenderer) renderHealthPopups(renderer *sdl.Renderer) error {
+	if gsr.heartTexture == nil {
+		return nil // Skip if heart texture failed to load
+	}
+
+	for _, popup := range gsr.gameState.HealthPopups {
+		// Calculate fade-out alpha based on lifetime
+		fadeProgress := popup.Lifetime / popup.MaxLifetime
+		alpha := uint8((1.0 - fadeProgress) * 255.0)
+
+		if alpha == 0 {
+			continue // Skip fully faded popups
+		}
+
+		// Transform popup position to screen coordinates
+		screenX, screenY := gsr.gameState.GameToScreen(popup.Position.X, popup.Position.Y)
+
+		// Offset popup above the tank
+		popupOffsetY := -40.0 * gsr.gameState.ScaleY
+		screenY += popupOffsetY
+
+		// Heart texture size (16x16 as specified in the issue)
+		heartSize := 16.0
+		scaledHeartSize := float32(heartSize * gsr.gameState.ScaleX)
+
+		// Render heart texture
+		heartRect := &sdl.FRect{
+			X: float32(screenX) - scaledHeartSize/2,
+			Y: float32(screenY) - scaledHeartSize/2,
+			W: scaledHeartSize,
+			H: scaledHeartSize,
+		}
+
+		// Set alpha for fade-out
+		sdl.SetTextureAlphaMod(gsr.heartTexture, alpha)
+		success := sdl.RenderTexture(renderer, gsr.heartTexture, nil, heartRect)
+		if !success {
+			return fmt.Errorf("failed to render heart texture: %s", sdl.GetError())
+		}
+
+		// Reset alpha
+		sdl.SetTextureAlphaMod(gsr.heartTexture, 255)
+
+		// Render text behind the heart (as specified in the issue)
+		textOffsetX := 20.0 * gsr.gameState.ScaleX
+		textX := float32(screenX + textOffsetX)
+		textY := float32(screenY)
+
+		// Use debug text rendering with fade-out (we'll need to modify this for alpha)
+		sdl.RenderDebugText(renderer, textX, textY, popup.Text)
+	}
+
+	return nil
+}
+
+func (gsr *GameStateRenderer) Cleanup() {
+	if gsr.heartTexture != nil {
+		sdl.DestroyTexture(gsr.heartTexture)
+		gsr.heartTexture = nil
+	}
 }
 
 func (gsr *GameStateRenderer) RenderLayer() float64 {

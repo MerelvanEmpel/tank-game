@@ -5,10 +5,18 @@ import (
 	"tank-game/lib/common"
 )
 
+type HealthPopup struct {
+	Position    common.Vector2
+	Text        string
+	Lifetime    float64
+	MaxLifetime float64
+}
+
 type GameState struct {
 	Tanks         []*Tank
 	Projectiles   []*Projectile
 	AIControllers []*AIController
+	HealthPopups  []*HealthPopup
 
 	// Arena bounds (logical game world dimensions)
 	ArenaWidth  float64
@@ -38,6 +46,7 @@ func NewGameState(arenaWidth, arenaHeight float64) *GameState {
 		Tanks:         make([]*Tank, 0),
 		Projectiles:   make([]*Projectile, 0),
 		AIControllers: make([]*AIController, 0),
+		HealthPopups:  make([]*HealthPopup, 0),
 		ArenaWidth:    arenaWidth,
 		ArenaHeight:   arenaHeight,
 		WindowWidth:   arenaWidth, // Initialize with arena dimensions
@@ -213,7 +222,24 @@ func (gs *GameState) Update(deltaTime float64) {
 		// Check collisions with tanks
 		for _, tank := range gs.Tanks {
 			if projectile.CheckCollisionWithTank(tank) {
+				// Check if tank was alive before taking damage
+				wasAlive := tank.IsAlive
 				tank.TakeDamage(projectile.Damage)
+
+				// If tank died from this damage and projectile has an owner, give health back
+				if wasAlive && !tank.IsAlive && projectile.OwnerTank != nil && projectile.OwnerTank.IsAlive {
+					projectile.OwnerTank.AddHealth(25)
+
+					// Create health popup above the shooter tank
+					popup := &HealthPopup{
+						Position:    projectile.OwnerTank.Position,
+						Text:        "+25 HP",
+						Lifetime:    0,
+						MaxLifetime: 1.0, // 1 second
+					}
+					gs.HealthPopups = append(gs.HealthPopups, popup)
+				}
+
 				// Play hit sound
 				if gs.HitSoundCallback != nil {
 					gs.HitSoundCallback()
@@ -226,6 +252,17 @@ func (gs *GameState) Update(deltaTime float64) {
 		// Remove inactive projectiles
 		if !projectile.IsActive {
 			gs.Projectiles = append(gs.Projectiles[:i], gs.Projectiles[i+1:]...)
+		}
+	}
+
+	// Update health popups
+	for i := len(gs.HealthPopups) - 1; i >= 0; i-- {
+		popup := gs.HealthPopups[i]
+		popup.Lifetime += deltaTime
+
+		// Remove expired popups
+		if popup.Lifetime >= popup.MaxLifetime {
+			gs.HealthPopups = append(gs.HealthPopups[:i], gs.HealthPopups[i+1:]...)
 		}
 	}
 
