@@ -6,11 +6,19 @@ import (
 	_ "image/png"
 	"math"
 	"os"
+	"sort"
 	"strings"
 	"unsafe"
 
 	"github.com/jupiterrider/purego-sdl3/sdl"
 )
+
+type LeaderboardEntry struct {
+	Name    string
+	HP      int
+	MaxHP   int
+	IsAlive bool
+}
 
 type GameStateRenderer struct {
 	gameState    *GameState
@@ -107,6 +115,488 @@ func formatAIName(name string) string {
 	return formatted
 }
 
+// Simple bitmap font rendering using SDL rectangles
+// Each character is represented as a 5x7 pixel grid
+var bitmapFont = map[rune][][]bool{
+	'A': {
+		{false, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, true, true, true, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+	},
+	'B': {
+		{true, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, true, true, true, false},
+	},
+	'C': {
+		{false, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+		{true, false, false, false, true},
+		{false, true, true, true, false},
+	},
+	'D': {
+		{true, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, true, true, true, false},
+	},
+	'E': {
+		{true, true, true, true, true},
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+		{true, true, true, true, false},
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+		{true, true, true, true, true},
+	},
+	'F': {
+		{true, true, true, true, true},
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+		{true, true, true, true, false},
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+	},
+	'G': {
+		{false, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, false},
+		{true, false, true, true, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{false, true, true, true, false},
+	},
+	'H': {
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, true, true, true, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+	},
+	'I': {
+		{true, true, true, true, true},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{true, true, true, true, true},
+	},
+	'J': {
+		{true, true, true, true, true},
+		{false, false, false, true, false},
+		{false, false, false, true, false},
+		{false, false, false, true, false},
+		{false, false, false, true, false},
+		{true, false, false, true, false},
+		{false, true, true, false, false},
+	},
+	'K': {
+		{true, false, false, false, true},
+		{true, false, false, true, false},
+		{true, false, true, false, false},
+		{true, true, false, false, false},
+		{true, false, true, false, false},
+		{true, false, false, true, false},
+		{true, false, false, false, true},
+	},
+	'L': {
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+		{true, true, true, true, true},
+	},
+	'M': {
+		{true, false, false, false, true},
+		{true, true, false, true, true},
+		{true, false, true, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+	},
+	'N': {
+		{true, false, false, false, true},
+		{true, true, false, false, true},
+		{true, false, true, false, true},
+		{true, false, false, true, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+	},
+	'O': {
+		{false, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{false, true, true, true, false},
+	},
+	'P': {
+		{true, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, true, true, true, false},
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+	},
+	'Q': {
+		{false, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, true, false, true},
+		{true, false, false, true, false},
+		{false, true, true, false, true},
+	},
+	'R': {
+		{true, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, true, true, true, false},
+		{true, false, true, false, false},
+		{true, false, false, true, false},
+		{true, false, false, false, true},
+	},
+	'S': {
+		{false, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, false},
+		{false, true, true, true, false},
+		{false, false, false, false, true},
+		{true, false, false, false, true},
+		{false, true, true, true, false},
+	},
+	'T': {
+		{true, true, true, true, true},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+	},
+	'U': {
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{false, true, true, true, false},
+	},
+	'V': {
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{false, true, false, true, false},
+		{false, true, false, true, false},
+		{false, false, true, false, false},
+	},
+	'W': {
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{true, false, true, false, true},
+		{true, false, true, false, true},
+		{true, true, false, true, true},
+		{true, false, false, false, true},
+	},
+	'X': {
+		{true, false, false, false, true},
+		{false, true, false, true, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, true, false, true, false},
+		{true, false, false, false, true},
+	},
+	'Y': {
+		{true, false, false, false, true},
+		{false, true, false, true, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+	},
+	'Z': {
+		{true, true, true, true, true},
+		{false, false, false, true, false},
+		{false, false, true, false, false},
+		{false, true, false, false, false},
+		{true, false, false, false, false},
+		{true, false, false, false, false},
+		{true, true, true, true, true},
+	},
+	' ': {
+		{false, false, false, false, false},
+		{false, false, false, false, false},
+		{false, false, false, false, false},
+		{false, false, false, false, false},
+		{false, false, false, false, false},
+		{false, false, false, false, false},
+		{false, false, false, false, false},
+	},
+	'0': {
+		{false, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, true, true},
+		{true, false, true, false, true},
+		{true, true, false, false, true},
+		{true, false, false, false, true},
+		{false, true, true, true, false},
+	},
+	'1': {
+		{false, false, true, false, false},
+		{false, true, true, false, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, false, true, false, false},
+		{false, true, true, true, false},
+	},
+	'2': {
+		{false, true, true, true, false},
+		{true, false, false, false, true},
+		{false, false, false, false, true},
+		{false, false, false, true, false},
+		{false, false, true, false, false},
+		{false, true, false, false, false},
+		{true, true, true, true, true},
+	},
+	'3': {
+		{false, true, true, true, false},
+		{true, false, false, false, true},
+		{false, false, false, false, true},
+		{false, false, true, true, false},
+		{false, false, false, false, true},
+		{true, false, false, false, true},
+		{false, true, true, true, false},
+	},
+	'4': {
+		{false, false, false, true, false},
+		{false, false, true, true, false},
+		{false, true, false, true, false},
+		{true, false, false, true, false},
+		{true, true, true, true, true},
+		{false, false, false, true, false},
+		{false, false, false, true, false},
+	},
+	'5': {
+		{true, true, true, true, true},
+		{true, false, false, false, false},
+		{true, true, true, true, false},
+		{false, false, false, false, true},
+		{false, false, false, false, true},
+		{true, false, false, false, true},
+		{false, true, true, true, false},
+	},
+	'6': {
+		{false, false, true, true, false},
+		{false, true, false, false, false},
+		{true, false, false, false, false},
+		{true, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{false, true, true, true, false},
+	},
+	'7': {
+		{true, true, true, true, true},
+		{false, false, false, false, true},
+		{false, false, false, true, false},
+		{false, false, true, false, false},
+		{false, true, false, false, false},
+		{false, true, false, false, false},
+		{false, true, false, false, false},
+	},
+	'8': {
+		{false, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{false, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{false, true, true, true, false},
+	},
+	'9': {
+		{false, true, true, true, false},
+		{true, false, false, false, true},
+		{true, false, false, false, true},
+		{false, true, true, true, true},
+		{false, false, false, false, true},
+		{false, false, false, true, false},
+		{false, true, true, false, false},
+	},
+	'-': {
+		{false, false, false, false, false},
+		{false, false, false, false, false},
+		{false, false, false, false, false},
+		{true, true, true, true, true},
+		{false, false, false, false, false},
+		{false, false, false, false, false},
+		{false, false, false, false, false},
+	},
+}
+
+// renderBitmapText renders text using the bitmap font
+func (gsr *GameStateRenderer) renderBitmapText(renderer *sdl.Renderer, text string, x, y float32, r, g, b, a uint8) {
+	sdl.SetRenderDrawColor(renderer, r, g, b, a)
+
+	currentX := x
+	for _, char := range strings.ToUpper(text) {
+		pattern, exists := bitmapFont[char]
+		if !exists {
+			// Skip unknown characters
+			currentX += 6 // Move forward for spacing
+			continue
+		}
+
+		// Render each pixel of the character
+		for row := 0; row < len(pattern); row++ {
+			for col := 0; col < len(pattern[row]); col++ {
+				if pattern[row][col] {
+					pixelRect := &sdl.FRect{
+						X: currentX + float32(col),
+						Y: y + float32(row),
+						W: 1,
+						H: 1,
+					}
+					sdl.RenderFillRect(renderer, pixelRect)
+				}
+			}
+		}
+
+		currentX += 6 // Move to next character position (5 pixels + 1 space)
+	}
+}
+
+// getLeaderboardData collects and sorts tank information for the leaderboard
+func (gsr *GameStateRenderer) getLeaderboardData() []LeaderboardEntry {
+	var entries []LeaderboardEntry
+
+	// Collect data from all AI controllers
+	for _, aiController := range gsr.gameState.AIControllers {
+		if aiController == nil || aiController.Tank == nil {
+			continue
+		}
+
+		tank := aiController.Tank
+		name := formatAIName(aiController.RegistryName)
+
+		entry := LeaderboardEntry{
+			Name:    name,
+			HP:      tank.GetHealth(),
+			MaxHP:   tank.GetMaxHealth(),
+			IsAlive: tank.IsAlive,
+		}
+
+		entries = append(entries, entry)
+	}
+
+	// Sort entries: alive tanks first (alphabetically), then dead tanks (alphabetically)
+	sort.Slice(entries, func(i, j int) bool {
+		// If one is alive and the other is dead, alive comes first
+		if entries[i].IsAlive != entries[j].IsAlive {
+			return entries[i].IsAlive
+		}
+		// If both have the same alive status, sort alphabetically by name
+		return entries[i].Name < entries[j].Name
+	})
+
+	return entries
+}
+
+// renderLeaderboard renders the leaderboard panel on the right side of the screen
+func (gsr *GameStateRenderer) renderLeaderboard(renderer *sdl.Renderer) error {
+	entries := gsr.getLeaderboardData()
+	if len(entries) == 0 {
+		return nil
+	}
+
+	// Panel dimensions and position
+	panelWidth := float32(200)
+	panelHeight := float32(len(entries)*10 + 20)                   // 10 pixels per entry + padding
+	panelX := float32(gsr.gameState.WindowWidth) - panelWidth - 10 // 10 pixels from right edge
+	panelY := float32(10)                                          // 10 pixels from top
+
+	// Render semi-transparent gray background panel
+	panelRect := &sdl.FRect{
+		X: panelX,
+		Y: panelY,
+		W: panelWidth,
+		H: panelHeight,
+	}
+
+	// Set blend mode for transparency
+	sdl.SetRenderDrawBlendMode(renderer, sdl.BlendModeBlend)
+
+	// Draw gray background with low opacity (128 = 50% opacity)
+	sdl.SetRenderDrawColor(renderer, 64, 64, 64, 128) // Dark gray with 50% opacity
+	sdl.RenderFillRect(renderer, panelRect)
+
+	// Draw panel border
+	sdl.SetRenderDrawColor(renderer, 128, 128, 128, 200) // Lighter gray border
+	sdl.RenderRect(renderer, panelRect)
+
+	// Render text entries using bitmap font
+	textY := panelY + 10
+	for _, entry := range entries {
+		// Render tank name
+		nameColor := uint8(255) // White for alive tanks
+		if !entry.IsAlive {
+			nameColor = 128 // Gray for dead tanks
+		}
+		gsr.renderBitmapText(renderer, entry.Name, panelX+10, textY, nameColor, nameColor, nameColor, 255)
+
+		// Render HP text
+		hpText := fmt.Sprintf("HP %d", entry.HP)
+
+		// HP color based on health percentage
+		healthPercent := float32(entry.HP) / float32(entry.MaxHP)
+		var hpR, hpG, hpB uint8
+		if healthPercent > 0.6 {
+			hpR, hpG, hpB = 0, 255, 0 // Green for high health
+		} else if healthPercent > 0.3 {
+			hpR, hpG, hpB = 255, 255, 0 // Yellow for medium health
+		} else {
+			hpR, hpG, hpB = 255, 0, 0 // Red for low health
+		}
+
+		gsr.renderBitmapText(renderer, hpText, panelX+120, textY, hpR, hpG, hpB, 255)
+
+		textY += 10 // Move to next line (reduced spacing since text is smaller)
+	}
+
+	// Reset blend mode
+	sdl.SetRenderDrawBlendMode(renderer, sdl.BlendModeNone)
+
+	return nil
+}
+
 func (gsr *GameStateRenderer) Render(renderer *sdl.Renderer) error {
 	// Render tanks
 	for i, tank := range gsr.gameState.Tanks {
@@ -134,6 +624,12 @@ func (gsr *GameStateRenderer) Render(renderer *sdl.Renderer) error {
 
 	// Render health popups
 	err := gsr.renderHealthPopups(renderer)
+	if err != nil {
+		return err
+	}
+
+	// Render leaderboard
+	err = gsr.renderLeaderboard(renderer)
 	if err != nil {
 		return err
 	}
