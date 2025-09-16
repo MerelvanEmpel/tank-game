@@ -91,6 +91,77 @@ func (gs *GameState) AddProjectile(projectile *Projectile) {
 	gs.Projectiles = append(gs.Projectiles, projectile)
 }
 
+// GetVisibleTanks returns only the tanks that are within the view range of the requesting tank
+// This enforces view range restrictions at the game engine level
+func (gs *GameState) GetVisibleTanks(requestingTank *Tank) []*Tank {
+	var visibleTanks []*Tank
+	viewRange := requestingTank.GetViewRange()
+
+	for _, tank := range gs.Tanks {
+		// Skip the requesting tank itself and dead tanks
+		if tank == requestingTank || !tank.IsAlive {
+			continue
+		}
+
+		// Calculate distance between tanks
+		dx := tank.Position.X - requestingTank.Position.X
+		dy := tank.Position.Y - requestingTank.Position.Y
+		distance := math.Sqrt(dx*dx + dy*dy)
+
+		// Only include tanks within view range
+		if distance <= viewRange {
+			visibleTanks = append(visibleTanks, tank)
+		}
+	}
+
+	return visibleTanks
+}
+
+// AIGameState provides a restricted view of the game state for AI scripts
+// It prevents direct access to all tanks and enforces view range restrictions
+type AIGameState struct {
+	gameState      *GameState
+	requestingTank *Tank
+}
+
+// NewAIGameState creates a new AIGameState for the given tank
+func NewAIGameState(gameState *GameState, requestingTank *Tank) *AIGameState {
+	return &AIGameState{
+		gameState:      gameState,
+		requestingTank: requestingTank,
+	}
+}
+
+// GetVisibleTanks returns only tanks within the requesting tank's view range
+func (ags *AIGameState) GetVisibleTanks() []*Tank {
+	return ags.gameState.GetVisibleTanks(ags.requestingTank)
+}
+
+// GetProjectiles returns all projectiles (no view range restriction needed)
+func (ags *AIGameState) GetProjectiles() []*Projectile {
+	return ags.gameState.Projectiles
+}
+
+// GetArenaWidth returns the arena width
+func (ags *AIGameState) GetArenaWidth() float64 {
+	return ags.gameState.ArenaWidth
+}
+
+// GetArenaHeight returns the arena height
+func (ags *AIGameState) GetArenaHeight() float64 {
+	return ags.gameState.ArenaHeight
+}
+
+// GetGameTime returns the current game time
+func (ags *AIGameState) GetGameTime() float64 {
+	return ags.gameState.GameTime
+}
+
+// GetGameMap returns the game map
+func (ags *AIGameState) GetGameMap() *GameMap {
+	return ags.gameState.GameMap
+}
+
 func (gs *GameState) FireProjectile(tank *Tank) {
 	if !tank.CanFire() {
 		return

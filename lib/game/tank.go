@@ -48,7 +48,7 @@ func NewTank(position common.Vector2, color common.Color) *Tank {
 		health:           100,
 		maxHealth:        100,
 		speed:            100,
-		viewRange:        200,
+		viewRange:        300,
 		projectileDamage: 5,
 
 		// Default physics
@@ -195,6 +195,10 @@ func (t *Tank) GetFireCooldown() float64 {
 
 func (t *Tank) GetMaxFireCooldown() float64 {
 	return t.maxFireCooldown
+}
+
+func (t *Tank) GetViewRange() float64 {
+	return t.viewRange
 }
 
 func (t *Tank) Render(surface *sdl.Surface) {

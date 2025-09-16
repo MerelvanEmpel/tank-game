@@ -53,8 +53,16 @@ func (aic *AIController) Update(gameState *GameState, deltaTime float64) error {
 	// Reset commands from previous frame
 	aic.Commands.Reset()
 
-	// Let AI decide what to do
+	// Temporarily replace the Tanks slice with a filtered version to enforce view range
+	originalTanks := gameState.Tanks
+	gameState.Tanks = gameState.GetVisibleTanks(aic.Tank)
+
+	// Let AI decide what to do with the filtered tank list
 	err := aic.AI.Update(aic.Tank, gameState, aic.Commands)
+
+	// Restore the original Tanks slice
+	gameState.Tanks = originalTanks
+
 	if err != nil {
 		return err
 	}
