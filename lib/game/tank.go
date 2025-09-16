@@ -8,7 +8,7 @@ import (
 )
 
 type Tank struct {
-	Position common.Vector2
+	position common.Vector2
 	Rotation float64
 
 	Color common.Color
@@ -37,7 +37,7 @@ type Tank struct {
 
 func NewTank(position common.Vector2, color common.Color) *Tank {
 	return &Tank{
-		Position: position,
+		position: position,
 		Rotation: 0,
 
 		Color: color,
@@ -70,8 +70,8 @@ func (t *Tank) Update(deltaTime float64) {
 	}
 
 	// Update position based on velocity
-	t.Position.X += t.Velocity.X * deltaTime
-	t.Position.Y += t.Velocity.Y * deltaTime
+	t.position.X += t.Velocity.X * deltaTime
+	t.position.Y += t.Velocity.Y * deltaTime
 
 	// Apply friction
 	friction := 0.9
@@ -170,8 +170,8 @@ func (t *Tank) AddHealth(amount int) {
 func (t *Tank) GetBarrelEnd() common.Vector2 {
 	barrelLength := 25.0
 	return common.Vector2{
-		X: t.Position.X + math.Cos(t.Rotation)*barrelLength,
-		Y: t.Position.Y + math.Sin(t.Rotation)*barrelLength,
+		X: t.position.X + math.Cos(t.Rotation)*barrelLength,
+		Y: t.position.Y + math.Sin(t.Rotation)*barrelLength,
 	}
 }
 
@@ -189,7 +189,11 @@ func (t *Tank) GetHealth() int {
 }
 
 func (t *Tank) GetPosition() common.Vector2 {
-	return t.Position
+	return t.position
+}
+
+func (t *Tank) SetPosition(position common.Vector2) {
+	t.position = position
 }
 
 func (t *Tank) GetMaxHealth() int {

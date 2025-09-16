@@ -40,7 +40,9 @@ func (ai *MaxAI) Update(tank *game.Tank, gameState *game.GameState, commands *ga
 
 	nearestEnemy := ai.findNearestEnemy(tank, gameState)
 	if nearestEnemy != nil {
-		angle := math.Atan2(nearestEnemy.Position.Y-tank.Position.Y, nearestEnemy.Position.X-tank.Position.X)
+		nearestEnemyPos := nearestEnemy.GetPosition()
+		tankPos := tank.GetPosition()
+		angle := math.Atan2(nearestEnemyPos.Y-tankPos.Y, nearestEnemyPos.X-tankPos.X)
 
 		angleDiff := angle - tank.Rotation
 		for angleDiff > math.Pi {
@@ -66,11 +68,12 @@ func (ai *MaxAI) Update(tank *game.Tank, gameState *game.GameState, commands *ga
 	}
 
 	notMoved := false
-	if int(ai.lastPos.X*100) == int(tank.Position.X*100) && int(ai.lastPos.Y*100) == int(tank.Position.Y*100) && ai.moveCooldown > 0 {
-		log.Printf("not moved x %v y %v, x %v y %v", tank.Position.X, tank.Position.Y, ai.lastPos.X, ai.lastPos.Y)
+	tankPos := tank.GetPosition()
+	if int(ai.lastPos.X*100) == int(tankPos.X*100) && int(ai.lastPos.Y*100) == int(tankPos.Y*100) && ai.moveCooldown > 0 {
+		log.Printf("not moved x %v y %v, x %v y %v", tankPos.X, tankPos.Y, ai.lastPos.X, ai.lastPos.Y)
 		notMoved = true
 	}
-	ai.lastPos = tank.Position
+	ai.lastPos = tankPos
 	if ai.moveCooldown > 0 {
 		ai.moveCooldown -= ai.evadeCooldown
 	} else {
@@ -110,8 +113,10 @@ func (ai *MaxAI) findNearestEnemy(myTank *game.Tank, gameState *game.GameState) 
 		if tank == myTank || !tank.IsAlive {
 			continue
 		}
-		dx := tank.Position.X - myTank.Position.X
-		dy := tank.Position.Y - myTank.Position.Y
+		tankPos := tank.GetPosition()
+		myTankPos := myTank.GetPosition()
+		dx := tankPos.X - myTankPos.X
+		dy := tankPos.Y - myTankPos.Y
 		distance := math.Sqrt(dx*dx + dy*dy)
 		if distance < minDistance {
 			minDistance = distance

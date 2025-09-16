@@ -35,7 +35,9 @@ func (ai *ExampleAI) Update(tank *game.Tank, gameState *game.GameState, commands
 	nearestEnemy := ai.findNearestEnemy(tank, gameState)
 	if nearestEnemy != nil {
 		// Turn towards enemy
-		angle := math.Atan2(nearestEnemy.Position.Y-tank.Position.Y, nearestEnemy.Position.X-tank.Position.X)
+		nearestEnemyPos := nearestEnemy.GetPosition()
+		tankPos := tank.GetPosition()
+		angle := math.Atan2(nearestEnemyPos.Y-tankPos.Y, nearestEnemyPos.X-tankPos.X)
 		angleDiff := angle - tank.Rotation
 
 		// Normalize angle difference
@@ -81,8 +83,10 @@ func (ai *ExampleAI) findNearestEnemy(myTank *game.Tank, gameState *game.GameSta
 			continue
 		}
 
-		dx := tank.Position.X - myTank.Position.X
-		dy := tank.Position.Y - myTank.Position.Y
+		tankPos := tank.GetPosition()
+		myTankPos := myTank.GetPosition()
+		dx := tankPos.X - myTankPos.X
+		dy := tankPos.Y - myTankPos.Y
 		distance := math.Sqrt(dx*dx + dy*dy)
 
 		if distance < minDistance {

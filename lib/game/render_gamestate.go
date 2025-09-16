@@ -143,7 +143,8 @@ func (gsr *GameStateRenderer) Render(renderer *sdl.Renderer) error {
 
 func (gsr *GameStateRenderer) renderTank(renderer *sdl.Renderer, tank *Tank, index int) error {
 	// Transform tank position to screen coordinates
-	screenX, screenY := gsr.gameState.GameToScreen(tank.Position.X, tank.Position.Y)
+	tankPos := tank.GetPosition()
+	screenX, screenY := gsr.gameState.GameToScreen(tankPos.X, tankPos.Y)
 
 	// Use image-based rendering if we have tank textures loaded
 	if gsr.tankTextures != nil {

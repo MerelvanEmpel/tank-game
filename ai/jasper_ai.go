@@ -32,7 +32,8 @@ func (ai *AdvancedAI) GetName() string {
 // Initialize is called once at the start of the game.
 func (ai *AdvancedAI) Initialize(tank *game.Tank, gameState *game.GameState) error {
 	// Initialize state for collision detection and movement
-	ai.lastPosition = &common.Vector2{X: tank.Position.X, Y: tank.Position.Y}
+	tankPos := tank.GetPosition()
+	ai.lastPosition = &common.Vector2{X: tankPos.X, Y: tankPos.Y}
 	ai.collisionTimer = time.NewTimer(50 * time.Millisecond)
 	ai.isStuck = false
 	ai.isReversing = false
@@ -70,8 +71,9 @@ func (ai *AdvancedAI) Update(tank *game.Tank, gameState *game.GameState, command
 	}
 
 	// Always update position for the next check
-	ai.lastPosition.X = tank.Position.X
-	ai.lastPosition.Y = tank.Position.Y
+	tankPos := tank.GetPosition()
+	ai.lastPosition.X = tankPos.X
+	ai.lastPosition.Y = tankPos.Y
 	return nil
 }
 
@@ -82,7 +84,8 @@ func (ai *AdvancedAI) detectStuck(tank *game.Tank) bool {
 	// If the tank is trying to move forward but its speed is very low,
 	// it's likely stuck. A small buffer accounts for acceleration time.
 	if currentSpeed < 10.0 && tank.Velocity.Y > 0 { // Check if tank is moving in the positive Y direction (forward) and is slow
-		if ai.lastPosition.X == tank.Position.X && ai.lastPosition.Y == tank.Position.Y {
+		tankPos := tank.GetPosition()
+		if ai.lastPosition.X == tankPos.X && ai.lastPosition.Y == tankPos.Y {
 			// If position hasn't changed, it's definitely stuck
 			return true
 		}
@@ -94,16 +97,18 @@ func (ai *AdvancedAI) detectStuck(tank *game.Tank) bool {
 func (ai *AdvancedAI) engageEnemy(tank *game.Tank, enemy *game.Tank, commands *game.Commands) {
 	// Predict enemy's future position to improve targeting accuracy
 	projectileSpeed := 200.0 // Assuming a constant projectile speed
-	dist := ai.getDistance(tank.Position, enemy.Position)
+	tankPos := tank.GetPosition()
+	enemyPos := enemy.GetPosition()
+	dist := ai.getDistance(tankPos, enemyPos)
 	timeToTarget := dist / projectileSpeed
 
 	// Predict enemy's future position based on their velocity
-	predictedX := enemy.Position.X + enemy.Velocity.X*timeToTarget
-	predictedY := enemy.Position.Y + enemy.Velocity.Y*timeToTarget
+	predictedX := enemyPos.X + enemy.Velocity.X*timeToTarget
+	predictedY := enemyPos.Y + enemy.Velocity.Y*timeToTarget
 	predictedPosition := common.Vector2{X: predictedX, Y: predictedY}
 
 	// Calculate angle to the predicted position
-	targetAngle := math.Atan2(predictedPosition.Y-tank.Position.Y, predictedPosition.X-tank.Position.X)
+	targetAngle := math.Atan2(predictedPosition.Y-tankPos.Y, predictedPosition.X-tankPos.X)
 	angleDiff := targetAngle - tank.Rotation
 
 	// Normalize angle difference to be within [-π, π]
@@ -142,7 +147,7 @@ func (ai *AdvancedAI) findNearestEnemy(myTank *game.Tank, gameState *game.GameSt
 			continue
 		}
 
-		distance := ai.getDistance(myTank.Position, tank.Position)
+		distance := ai.getDistance(myTank.GetPosition(), tank.GetPosition())
 		if distance < minDistance {
 			minDistance = distance
 			nearest = tank
