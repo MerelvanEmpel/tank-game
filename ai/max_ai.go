@@ -1,7 +1,6 @@
 package ai
 
 import (
-	"log"
 	"math"
 	"tank-game/lib/common"
 	"tank-game/lib/game"
@@ -70,7 +69,6 @@ func (ai *MaxAI) Update(tank *game.Tank, gameState *game.GameState, commands *ga
 	notMoved := false
 	tankPos := tank.GetPosition()
 	if int(ai.lastPos.X*100) == int(tankPos.X*100) && int(ai.lastPos.Y*100) == int(tankPos.Y*100) && ai.moveCooldown > 0 {
-		log.Printf("not moved x %v y %v, x %v y %v", tankPos.X, tankPos.Y, ai.lastPos.X, ai.lastPos.Y)
 		notMoved = true
 	}
 	ai.lastPos = tankPos

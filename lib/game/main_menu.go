@@ -2,12 +2,8 @@ package game
 
 import (
 	"fmt"
-	"image"
-	"image/color"
-	_ "image/png"
-	"os"
-	"unsafe"
 
+	"github.com/jupiterrider/purego-sdl3/img"
 	"github.com/jupiterrider/purego-sdl3/sdl"
 )
 
@@ -75,91 +71,38 @@ func (mm *MainMenu) Load() error {
 }
 
 func (mm *MainMenu) loadMenuBackground() error {
-	file, err := os.Open("assets/image/menu.png")
-	if err != nil {
-		return fmt.Errorf("failed to open menu.png: %w", err)
-	}
-	defer file.Close()
-
-	// Decode the image
-	img, _, err := image.Decode(file)
-	if err != nil {
-		return fmt.Errorf("failed to decode menu.png: %w", err)
-	}
-
-	bounds := img.Bounds()
-	width := bounds.Dx()
-	height := bounds.Dy()
-
-	// Create SDL texture with standard RGBA format
-	mm.BackgroundTexture = sdl.CreateTexture(mm.renderer, sdl.PixelFormatRGBA8888, sdl.TextureAccessStatic, int32(width), int32(height))
+	// Use img.LoadTexture for direct loading like in map.go
+	mm.BackgroundTexture = img.LoadTexture(mm.renderer, "assets/image/menu.png")
 	if mm.BackgroundTexture == nil {
-		return fmt.Errorf("failed to create background texture: %s", sdl.GetError())
+		return fmt.Errorf("failed to load menu background texture: %s", sdl.GetError())
 	}
 
 	// Set proper blend mode for transparency
 	sdl.SetTextureBlendMode(mm.BackgroundTexture, sdl.BlendModeBlend)
 
-	// Upload fixed image data
-	return mm.uploadFixedImageToTexture(img, mm.BackgroundTexture)
+	// Set color modulation to neutral like in map.go
+	success := sdl.SetTextureColorMod(mm.BackgroundTexture, 255, 255, 255)
+	if !success {
+		return fmt.Errorf("failed to set texture color modulation: %s", sdl.GetError())
+	}
+
+	return nil
 }
 
 func (mm *MainMenu) loadButtonTexture() error {
-	file, err := os.Open("assets/image/button.png")
-	if err != nil {
-		return fmt.Errorf("failed to open button.png: %w", err)
-	}
-	defer file.Close()
-
-	// Decode the image
-	img, _, err := image.Decode(file)
-	if err != nil {
-		return fmt.Errorf("failed to decode button.png: %w", err)
-	}
-
-	bounds := img.Bounds()
-	width := bounds.Dx()
-	height := bounds.Dy()
-
-	// Create SDL texture with standard RGBA format
-	mm.ButtonTexture = sdl.CreateTexture(mm.renderer, sdl.PixelFormatRGBA8888, sdl.TextureAccessStatic, int32(width), int32(height))
+	// Use img.LoadTexture for direct loading like in map.go
+	mm.ButtonTexture = img.LoadTexture(mm.renderer, "assets/image/button.png")
 	if mm.ButtonTexture == nil {
-		return fmt.Errorf("failed to create button texture: %s", sdl.GetError())
+		return fmt.Errorf("failed to load button texture: %s", sdl.GetError())
 	}
 
 	// Set proper blend mode for transparency
 	sdl.SetTextureBlendMode(mm.ButtonTexture, sdl.BlendModeBlend)
 
-	// Upload fixed image data
-	return mm.uploadFixedImageToTexture(img, mm.ButtonTexture)
-}
-
-func (mm *MainMenu) uploadFixedImageToTexture(img image.Image, texture *sdl.Texture) error {
-	bounds := img.Bounds()
-	width := bounds.Dx()
-	height := bounds.Dy()
-
-	// Create ARGB pixel data (note: ARGB format for SDL)
-	pixels := make([]uint8, width*height*4)
-
-	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
-			// Get color as RGBA
-			c := color.RGBAModel.Convert(img.At(x, y)).(color.RGBA)
-
-			idx := (y*width + x) * 4
-			// RGBA8888 format: Red, Green, Blue, Alpha
-			pixels[idx] = c.R   // Red
-			pixels[idx+1] = c.G // Green
-			pixels[idx+2] = c.B // Blue
-			pixels[idx+3] = c.A // Alpha
-		}
-	}
-
-	// Upload pixels to texture
-	success := sdl.UpdateTexture(texture, nil, unsafe.Pointer(&pixels[0]), int32(width*4))
+	// Set color modulation to neutral like in map.go
+	success := sdl.SetTextureColorMod(mm.ButtonTexture, 255, 255, 255)
 	if !success {
-		return fmt.Errorf("failed to update texture: %s", sdl.GetError())
+		return fmt.Errorf("failed to set texture color modulation: %s", sdl.GetError())
 	}
 
 	return nil

@@ -257,9 +257,9 @@ func (m *Main) uploadRawImageToTexture(img image.Image, texture *sdl.Texture) er
 			r, g, b, a := c.RGBA()
 
 			idx := (y*width + x) * 4
-			pixels[idx] = uint8(r >> 8)   // Red
+			pixels[idx] = uint8(b >> 8)   // Blue
 			pixels[idx+1] = uint8(g >> 8) // Green
-			pixels[idx+2] = uint8(b >> 8) // Blue
+			pixels[idx+2] = uint8(r >> 8) // Red
 			pixels[idx+3] = uint8(a >> 8) // Alpha
 		}
 	}
@@ -318,9 +318,9 @@ func (m *Main) uploadImageToTexture(img image.Image, texture *sdl.Texture) error
 		for x := 0; x < width; x++ {
 			c := color.RGBAModel.Convert(img.At(x, y)).(color.RGBA)
 			idx := (y*width + x) * 4
-			pixels[idx] = c.R   // Red
+			pixels[idx] = c.B   // Blue
 			pixels[idx+1] = c.G // Green
-			pixels[idx+2] = c.B // Blue
+			pixels[idx+2] = c.R // Red
 			pixels[idx+3] = c.A // Alpha
 		}
 	}
@@ -348,10 +348,10 @@ func (m *Main) uploadFixedImageToTexture(img image.Image, texture *sdl.Texture) 
 			c := color.RGBAModel.Convert(img.At(x, y)).(color.RGBA)
 
 			idx := (y*width + x) * 4
-			// RGBA8888 format: Red, Green, Blue, Alpha
-			pixels[idx] = c.R   // Red
+			// BGRA format for SDL3 RGBA8888 (little-endian)
+			pixels[idx] = c.B   // Blue
 			pixels[idx+1] = c.G // Green
-			pixels[idx+2] = c.B // Blue
+			pixels[idx+2] = c.R // Red
 			pixels[idx+3] = c.A // Alpha
 		}
 	}

@@ -81,9 +81,9 @@ func (gsr *GameStateRenderer) uploadImageToTexture(img image.Image, texture *sdl
 			c := img.At(x, y)
 			r, g, b, a := c.RGBA()
 			idx := (y*width + x) * 4
-			pixels[idx] = uint8(r >> 8)   // Red
+			pixels[idx] = uint8(b >> 8)   // Blue
 			pixels[idx+1] = uint8(g >> 8) // Green
-			pixels[idx+2] = uint8(b >> 8) // Blue
+			pixels[idx+2] = uint8(r >> 8) // Red
 			pixels[idx+3] = uint8(a >> 8) // Alpha
 		}
 	}

@@ -73,6 +73,9 @@ func (tt *TankTextures) loadImage(path string, img *image.Image, texture **sdl.T
 		return err
 	}
 
+	// Set neutral color modulation to ensure correct color display
+	sdl.SetTextureColorMod(*texture, 255, 255, 255)
+
 	return nil
 }
 
@@ -145,11 +148,11 @@ func (tt *TankTextures) CreateColoredTexture(img image.Image, tankColor common.C
 				newG := origG * tankColor.G
 				newB := origB * tankColor.B
 
-				// Convert back to 0-255 range
-				pixels[idx] = uint8(newR * 255.0)
-				pixels[idx+1] = uint8(newG * 255.0)
-				pixels[idx+2] = uint8(newB * 255.0)
-				pixels[idx+3] = uint8(tankColor.A * 255.0)
+				// Convert back to 0-255 range (RGBA order for SDL3)
+				pixels[idx] = uint8(newR * 255.0)          // Red
+				pixels[idx+1] = uint8(newG * 255.0)        // Green
+				pixels[idx+2] = uint8(newB * 255.0)        // Blue
+				pixels[idx+3] = uint8(tankColor.A * 255.0) // Alpha
 			}
 		}
 	}
@@ -160,6 +163,9 @@ func (tt *TankTextures) CreateColoredTexture(img image.Image, tankColor common.C
 		sdl.DestroyTexture(coloredTexture)
 		return nil, fmt.Errorf("failed to update colored texture: %s", sdl.GetError())
 	}
+
+	// Set neutral color modulation to ensure correct color display
+	sdl.SetTextureColorMod(coloredTexture, 255, 255, 255)
 
 	return coloredTexture, nil
 }
