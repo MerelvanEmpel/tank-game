@@ -47,6 +47,9 @@ type GameState struct {
 
 	// Callback for playing hit sound
 	HitSoundCallback func()
+
+	// Placement tracking for leaderboard
+	NextPlacement int // Next placement to assign (starts at total AI count, decreases as AIs die)
 }
 
 func NewGameState(arenaWidth, arenaHeight float64) *GameState {
@@ -142,6 +145,10 @@ func (gs *GameState) AddAI(ai AI, tank *Tank, registryName string) error {
 	controller := NewAIController(ai, tank, registryName)
 	controller.Initialize()
 	gs.AIControllers = append(gs.AIControllers, controller)
+
+	// Update NextPlacement to total number of AIs (last to die gets 1st place)
+	gs.NextPlacement = len(gs.AIControllers)
+
 	return nil
 }
 
@@ -232,18 +239,30 @@ func (gs *GameState) Update(deltaTime float64) {
 				wasAlive := tank.IsAlive
 				tank.TakeDamage(projectile.Damage)
 
-				// If tank died from this damage and projectile has an owner, give health back
-				if wasAlive && !tank.IsAlive && projectile.OwnerTank != nil && projectile.OwnerTank.IsAlive {
-					projectile.OwnerTank.AddHealth(25)
-
-					// Create health popup above the shooter tank
-					popup := &HealthPopup{
-						Position:    projectile.OwnerTank.Position,
-						Text:        "+25 HP",
-						Lifetime:    0,
-						MaxLifetime: 1.0, // 1 second
+				// If tank died from this damage, assign placement
+				if wasAlive && !tank.IsAlive {
+					// Find the AIController for this tank and assign placement
+					for _, controller := range gs.AIControllers {
+						if controller.Tank == tank && controller.Placement == 0 {
+							controller.Placement = gs.NextPlacement
+							gs.NextPlacement--
+							break
+						}
 					}
-					gs.HealthPopups = append(gs.HealthPopups, popup)
+
+					// If projectile has an owner, give health back
+					if projectile.OwnerTank != nil && projectile.OwnerTank.IsAlive {
+						projectile.OwnerTank.AddHealth(25)
+
+						// Create health popup above the shooter tank
+						popup := &HealthPopup{
+							Position:    projectile.OwnerTank.Position,
+							Text:        "+25 HP",
+							Lifetime:    0,
+							MaxLifetime: 1.0, // 1 second
+						}
+						gs.HealthPopups = append(gs.HealthPopups, popup)
+					}
 				}
 
 				// Play hit sound

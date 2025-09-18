@@ -15,11 +15,12 @@ import (
 )
 
 type LeaderboardEntry struct {
-	Name    string
-	HP      int
-	MaxHP   int
-	IsAlive bool
-	Color   common.Color
+	Name      string
+	HP        int
+	MaxHP     int
+	IsAlive   bool
+	Color     common.Color
+	Placement int // 0 = no placement yet, 1 = 1st place, 2 = 2nd place, etc.
 }
 
 type GameStateRenderer struct {
@@ -115,6 +116,31 @@ func formatAIName(name string) string {
 	}
 
 	return formatted
+}
+
+// formatPlacement formats a placement number with appropriate suffix (1st, 2nd, 3rd, etc.)
+func formatPlacement(placement int) string {
+	if placement <= 0 {
+		return ""
+	}
+
+	suffix := "th"
+	switch placement % 10 {
+	case 1:
+		if placement%100 != 11 {
+			suffix = "st"
+		}
+	case 2:
+		if placement%100 != 12 {
+			suffix = "nd"
+		}
+	case 3:
+		if placement%100 != 13 {
+			suffix = "rd"
+		}
+	}
+
+	return fmt.Sprintf("%d%s", placement, suffix)
 }
 
 // Simple bitmap font rendering using SDL rectangles
@@ -515,23 +541,19 @@ func (gsr *GameStateRenderer) getLeaderboardData() []LeaderboardEntry {
 		name := formatAIName(aiController.RegistryName)
 
 		entry := LeaderboardEntry{
-			Name:    name,
-			HP:      tank.Health,
-			MaxHP:   tank.MaxHealth,
-			IsAlive: tank.IsAlive,
-			Color:   tank.Color,
+			Name:      name,
+			HP:        tank.Health,
+			MaxHP:     tank.MaxHealth,
+			IsAlive:   tank.IsAlive,
+			Color:     tank.Color,
+			Placement: aiController.Placement,
 		}
 
 		entries = append(entries, entry)
 	}
 
-	// Sort entries: alive tanks first (alphabetically), then dead tanks (alphabetically)
+	// Sort entries alphabetically by name (maintain initial alphabetical order regardless of alive/dead status)
 	sort.Slice(entries, func(i, j int) bool {
-		// If one is alive and the other is dead, alive comes first
-		if entries[i].IsAlive != entries[j].IsAlive {
-			return entries[i].IsAlive
-		}
-		// If both have the same alive status, sort alphabetically by name
 		return entries[i].Name < entries[j].Name
 	})
 
@@ -631,7 +653,15 @@ func (gsr *GameStateRenderer) renderLeaderboard(renderer *sdl.Renderer) error {
 		if !entry.IsAlive {
 			nameColor = 128 // Gray for dead tanks
 		}
-		gsr.renderBitmapTextScaled(renderer, entry.Name, textStartX, nameY, nameColor, nameColor, nameColor, 255, gsr.gameState.ScaleX, gsr.gameState.ScaleY)
+
+		// Create display name with placement for dead tanks
+		displayName := entry.Name
+		if !entry.IsAlive && entry.Placement > 0 {
+			placementText := formatPlacement(entry.Placement)
+			displayName = fmt.Sprintf("%s - %s", entry.Name, placementText)
+		}
+
+		gsr.renderBitmapTextScaled(renderer, displayName, textStartX, nameY, nameColor, nameColor, nameColor, 255, gsr.gameState.ScaleX, gsr.gameState.ScaleY)
 
 		// Render HP text
 		hpText := fmt.Sprintf("HP %d", entry.HP)

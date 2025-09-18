@@ -48,6 +48,7 @@ type AIController struct {
 	AI           AI
 	Tank         *Tank
 	RegistryName string // Store the registry name for display purposes
+	Placement    int    // Final placement when tank dies (0 = still alive, 1 = 1st place, etc.)
 }
 
 func NewAIController(ai AI, tank *Tank, registryName string) *AIController {
@@ -55,6 +56,7 @@ func NewAIController(ai AI, tank *Tank, registryName string) *AIController {
 		AI:           ai,
 		Tank:         tank,
 		RegistryName: registryName,
+		Placement:    0, // 0 means still alive/no placement assigned yet
 	}
 }
 
