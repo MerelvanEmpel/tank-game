@@ -227,14 +227,18 @@ func (gm *GameMap) RenderScaled(renderer *sdl.Renderer, scaleX, scaleY, windowWi
 	// Calculate scaled tile size
 	scaledTileSize := float32(TileSize) * float32(scaleX)
 
-	// Render each tile in the grid
-	for y := 0; y < gm.gridHeight; y++ {
-		for x := 0; x < gm.gridWidth; x++ {
+	// Calculate how many tiles we need to fill the entire window
+	tilesNeededX := int(math.Ceil(float64(windowWidth) / float64(scaledTileSize)))
+	tilesNeededY := int(math.Ceil(float64(windowHeight) / float64(scaledTileSize)))
+
+	// Render tiles to fill the entire window
+	for y := 0; y < tilesNeededY; y++ {
+		for x := 0; x < tilesNeededX; x++ {
 			// Calculate screen position
 			screenX := float32(x) * scaledTileSize
 			screenY := float32(y) * scaledTileSize
 
-			// Skip tiles that are outside the visible area
+			// Skip tiles that are outside the visible area (optimization)
 			if screenX >= float32(windowWidth) || screenY >= float32(windowHeight) {
 				continue
 			}
@@ -242,15 +246,21 @@ func (gm *GameMap) RenderScaled(renderer *sdl.Renderer, scaleX, scaleY, windowWi
 				continue
 			}
 
-			// Choose texture based on tile type
+			// Choose texture based on tile type (use existing grid if within bounds, otherwise default to grass)
 			var texture *sdl.Texture
-			switch gm.tileGrid[y][x] {
-			case TileGrass:
+			if y < gm.gridHeight && x < gm.gridWidth {
+				// Use existing tile data
+				switch gm.tileGrid[y][x] {
+				case TileGrass:
+					texture = gm.grassTexture
+				case TileWater:
+					texture = gm.waterTexture
+				default:
+					texture = gm.grassTexture // Default to grass
+				}
+			} else {
+				// Outside the original map bounds, fill with grass
 				texture = gm.grassTexture
-			case TileWater:
-				texture = gm.waterTexture
-			default:
-				texture = gm.grassTexture // Default to grass
 			}
 
 			if texture == nil {
