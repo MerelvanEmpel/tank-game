@@ -33,10 +33,10 @@ type Tank struct {
 	MaxFireCooldown float64
 }
 
-func NewTank(position common.Vector2, color common.Color) *Tank {
+func NewTank(position common.Vector2, rotation float64, color common.Color) *Tank {
 	return &Tank{
 		Position: position,
-		Rotation: 0,
+		Rotation: rotation,
 
 		Color: color,
 

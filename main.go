@@ -2,12 +2,11 @@ package main
 
 import (
 	"fmt"
-	"math/rand"
+	"math/rand/v2"
 	"runtime"
 	"tank-game/ai"
 	"tank-game/lib/common"
 	"tank-game/lib/game"
-	"time"
 )
 
 // spawnTanks creates and spawns all AI-controlled tanks in the game state
@@ -136,7 +135,7 @@ func spawnTanks(gameState *game.GameState) error {
 			}
 		}
 
-		tank := game.NewTank(randomPos, colors[i])
+		tank := game.NewTank(randomPos, rand.Float64(), colors[i])
 		gameState.AddTank(tank)
 
 		aiInstance := constructor()
@@ -155,9 +154,6 @@ func spawnTanks(gameState *game.GameState) error {
 
 func main() {
 	runtime.LockOSThread()
-
-	// Initialize random seed
-	rand.Seed(time.Now().UnixNano())
 
 	main := game.NewMain()
 

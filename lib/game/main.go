@@ -376,7 +376,7 @@ func (m *Main) quit() error {
 }
 
 func (m *Main) toggleFullscreen() error {
-	sdl.SetWindowFullscreen(m.Window, sdl.GetWindowFlags(m.Window)&sdl.WindowFullscreen == sdl.WindowFullscreen)
+	sdl.SetWindowFullscreen(m.Window, sdl.GetWindowFlags(m.Window)&sdl.WindowFullscreen != sdl.WindowFullscreen)
 	return nil
 }
 
