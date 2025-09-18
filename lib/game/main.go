@@ -16,6 +16,9 @@ const (
 
 	windowW = 1024
 	windowH = 512
+	// Arena width is reduced to account for leaderboard strip (200 pixels)
+	arenaW = 824 // 1024 - 200 (leaderboard width)
+	arenaH = 512
 
 	frameMinSleep = time.Second / 100
 
@@ -84,7 +87,7 @@ func NewMain() *Main {
 		// Hit sound is disabled by default
 		HitSoundEnabled: false,
 
-		GameState: NewGameState(windowW, windowH),
+		GameState: NewGameState(arenaW, arenaH),
 		GameMap:   NewGameMap(),
 	}
 }
@@ -408,12 +411,12 @@ func (m *Main) ResetGame() error {
 
 	fmt.Println("Resetting game...")
 
-	// Store current window dimensions to preserve scaling
-	currentWindowWidth := m.GameState.WindowWidth
-	currentWindowHeight := m.GameState.WindowHeight
+	// Store current actual window dimensions to preserve scaling
+	currentWindowWidth := m.GameState.ActualWindowWidth
+	currentWindowHeight := m.GameState.ActualWindowHeight
 
 	// Create a new game state with the original arena dimensions
-	m.GameState = NewGameState(windowW, windowH)
+	m.GameState = NewGameState(arenaW, arenaH)
 
 	// Restore the current window dimensions to preserve scaling
 	m.GameState.UpdateWindowSize(currentWindowWidth, currentWindowHeight)

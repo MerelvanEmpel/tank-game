@@ -22,9 +22,13 @@ type GameState struct {
 	ArenaWidth  float64
 	ArenaHeight float64
 
-	// Current window dimensions
+	// Current window dimensions (scaled game area)
 	WindowWidth  float64
 	WindowHeight float64
+
+	// Actual SDL window dimensions (real pixels)
+	ActualWindowWidth  float64
+	ActualWindowHeight float64
 
 	// Scaling factors for coordinate transformation
 	ScaleX float64
@@ -44,19 +48,21 @@ type GameState struct {
 
 func NewGameState(arenaWidth, arenaHeight float64) *GameState {
 	return &GameState{
-		Tanks:         make([]*Tank, 0),
-		Projectiles:   make([]*Projectile, 0),
-		AIControllers: make([]*AIController, 0),
-		HealthPopups:  make([]*HealthPopup, 0),
-		ArenaWidth:    arenaWidth,
-		ArenaHeight:   arenaHeight,
-		WindowWidth:   arenaWidth, // Initialize with arena dimensions
-		WindowHeight:  arenaHeight,
-		ScaleX:        1.0, // No scaling initially
-		ScaleY:        1.0,
-		GameTime:      0,
-		IsRunning:     true,
-		GameMap:       nil, // Will be set by main
+		Tanks:              make([]*Tank, 0),
+		Projectiles:        make([]*Projectile, 0),
+		AIControllers:      make([]*AIController, 0),
+		HealthPopups:       make([]*HealthPopup, 0),
+		ArenaWidth:         arenaWidth,
+		ArenaHeight:        arenaHeight,
+		WindowWidth:        arenaWidth, // Initialize with arena dimensions
+		WindowHeight:       arenaHeight,
+		ActualWindowWidth:  arenaWidth + 200, // Arena + leaderboard width
+		ActualWindowHeight: arenaHeight,
+		ScaleX:             1.0, // No scaling initially
+		ScaleY:             1.0,
+		GameTime:           0,
+		IsRunning:          true,
+		GameMap:            nil, // Will be set by main
 	}
 }
 
@@ -65,11 +71,19 @@ func (gs *GameState) SetGameMap(gameMap *GameMap) {
 }
 
 func (gs *GameState) UpdateWindowSize(newWidth, newHeight float64) {
-	gs.WindowWidth = newWidth
+	// Store actual window dimensions
+	gs.ActualWindowWidth = newWidth
+	gs.ActualWindowHeight = newHeight
+
+	// Calculate the effective arena width (excluding leaderboard area)
+	leaderboardWidth := 200.0
+	effectiveWidth := newWidth - leaderboardWidth
+
+	gs.WindowWidth = effectiveWidth
 	gs.WindowHeight = newHeight
 
-	// Calculate scaling factors to maintain aspect ratio
-	gs.ScaleX = newWidth / gs.ArenaWidth
+	// Calculate scaling factors based on the original arena dimensions
+	gs.ScaleX = effectiveWidth / gs.ArenaWidth
 	gs.ScaleY = newHeight / gs.ArenaHeight
 }
 
@@ -81,6 +95,40 @@ func (gs *GameState) GameToScreen(gameX, gameY float64) (float64, float64) {
 // Transform screen coordinates to game coordinates
 func (gs *GameState) ScreenToGame(screenX, screenY float64) (float64, float64) {
 	return screenX / gs.ScaleX, screenY / gs.ScaleY
+}
+
+// GetLeaderboardBounds returns the leaderboard boundaries in game coordinates
+// Following SOLID principles: Single Responsibility - this method only calculates leaderboard bounds
+func (gs *GameState) GetLeaderboardBounds() (leftEdge, rightEdge, topEdge, bottomEdge float64) {
+	// Base leaderboard width (consistent with render_gamestate.go)
+	baseLeaderboardWidth := 200.0
+
+	// Calculate scaled leaderboard width
+	leaderboardWidth := baseLeaderboardWidth * gs.ScaleX
+
+	// Convert to game coordinates
+	leftEdge = (gs.ActualWindowWidth - leaderboardWidth) / gs.ScaleX
+	rightEdge = gs.ActualWindowWidth / gs.ScaleX
+	topEdge = 0
+	bottomEdge = gs.ActualWindowHeight / gs.ScaleY
+
+	return leftEdge, rightEdge, topEdge, bottomEdge
+}
+
+// IsInLeaderboardArea checks if a position with given radius overlaps with the leaderboard area
+// Following SOLID principles: Single Responsibility - this method only checks leaderboard collision
+func (gs *GameState) IsInLeaderboardArea(position common.Vector2, radius float64) bool {
+	leftEdge, rightEdge, topEdge, bottomEdge := gs.GetLeaderboardBounds()
+
+	// Check if any part of the tank (including radius) overlaps with leaderboard area
+	tankLeft := position.X - radius
+	tankRight := position.X + radius
+	tankTop := position.Y - radius
+	tankBottom := position.Y + radius
+
+	// Check for overlap using AABB (Axis-Aligned Bounding Box) collision detection
+	return tankRight > leftEdge && tankLeft < rightEdge &&
+		tankBottom > topEdge && tankTop < bottomEdge
 }
 
 func (gs *GameState) AddTank(tank *Tank) {
@@ -256,8 +304,32 @@ func (gs *GameState) keepTankInBounds(tank *Tank) {
 		tank.Velocity.Y = 0
 	}
 
-	// Check water collision and treat it as a solid surface
+	// Check leaderboard collision - prevent tanks from moving into leaderboard area
+	// Following SOLID principles: Single Responsibility - dedicated collision handling
 	currentPos := tank.Position
+	if gs.IsInLeaderboardArea(currentPos, tankRadius) {
+		// Calculate the previous valid position (before this frame's movement)
+		prevX := currentPos.X - tank.Velocity.X*0.016 // Approximate previous position
+		prevY := currentPos.Y - tank.Velocity.Y*0.016
+		prevPos := common.Vector2{X: prevX, Y: prevY}
+
+		// If the previous position was valid and not in leaderboard area, move back to it
+		if !gs.IsInLeaderboardArea(prevPos, tankRadius) &&
+			prevX >= tankRadius && prevX <= gs.ArenaWidth-tankRadius &&
+			prevY >= tankRadius && prevY <= gs.ArenaHeight-tankRadius {
+			tank.Position = prevPos
+		} else {
+			// If we can't find a valid previous position, push tank away from leaderboard
+			leftEdge, _, _, _ := gs.GetLeaderboardBounds()
+			tank.Position.X = leftEdge - tankRadius - 1.0 // Push slightly away from edge
+		}
+
+		// Stop the tank's velocity (like hitting a solid wall)
+		tank.Velocity.X = 0
+		tank.Velocity.Y = 0
+	}
+
+	// Check water collision and treat it as a solid surface
 	if gs.GameMap != nil && !gs.GameMap.IsValidTankPosition(currentPos, tankRadius) {
 		// Calculate the previous valid position (before this frame's movement)
 		prevX := currentPos.X - tank.Velocity.X*0.016 // Approximate previous position
@@ -267,7 +339,8 @@ func (gs *GameState) keepTankInBounds(tank *Tank) {
 		// If the previous position was valid, move back to it
 		if gs.GameMap.IsValidTankPosition(prevPos, tankRadius) &&
 			prevX >= tankRadius && prevX <= gs.ArenaWidth-tankRadius &&
-			prevY >= tankRadius && prevY <= gs.ArenaHeight-tankRadius {
+			prevY >= tankRadius && prevY <= gs.ArenaHeight-tankRadius &&
+			!gs.IsInLeaderboardArea(prevPos, tankRadius) {
 			tank.Position = prevPos
 		}
 
@@ -281,6 +354,12 @@ func (gs *GameState) IsValidPosition(position common.Vector2, tankRadius float64
 	// Check bounds
 	if position.X < tankRadius || position.X > gs.ArenaWidth-tankRadius ||
 		position.Y < tankRadius || position.Y > gs.ArenaHeight-tankRadius {
+		return false
+	}
+
+	// Check leaderboard collision - tanks cannot spawn or move into leaderboard area
+	// Following SOLID principles: Open/Closed - extending validation without modifying existing logic
+	if gs.IsInLeaderboardArea(position, tankRadius) {
 		return false
 	}
 

@@ -36,7 +36,8 @@ func spawnTanks(gameState *game.GameState) error {
 	}
 
 	// Arena bounds (from game constants)
-	arenaWidth := 1024.0
+	// Reduced width to account for leaderboard strip (200 pixels)
+	arenaWidth := 824.0 // 1024 - 200 (leaderboard width)
 	arenaHeight := 512.0
 	tankRadius := 15.0 // Half of tank size (30x30) - must match collision detection
 

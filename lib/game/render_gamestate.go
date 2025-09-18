@@ -11,6 +11,7 @@ import (
 	"unsafe"
 
 	"github.com/jupiterrider/purego-sdl3/sdl"
+	"tank-game/lib/common"
 )
 
 type LeaderboardEntry struct {
@@ -18,6 +19,7 @@ type LeaderboardEntry struct {
 	HP      int
 	MaxHP   int
 	IsAlive bool
+	Color   common.Color
 }
 
 type GameStateRenderer struct {
@@ -512,6 +514,7 @@ func (gsr *GameStateRenderer) getLeaderboardData() []LeaderboardEntry {
 			HP:      tank.Health,
 			MaxHP:   tank.MaxHealth,
 			IsAlive: tank.IsAlive,
+			Color:   tank.Color,
 		}
 
 		entries = append(entries, entry)
@@ -530,47 +533,100 @@ func (gsr *GameStateRenderer) getLeaderboardData() []LeaderboardEntry {
 	return entries
 }
 
-// renderLeaderboard renders the leaderboard panel on the right side of the screen
+// renderLeaderboard renders the leaderboard as a full vertical strip on the right side of the screen
 func (gsr *GameStateRenderer) renderLeaderboard(renderer *sdl.Renderer) error {
 	entries := gsr.getLeaderboardData()
 	if len(entries) == 0 {
 		return nil
 	}
 
-	// Panel dimensions and position
-	panelWidth := float32(200)
-	panelHeight := float32(len(entries)*10 + 20)                   // 10 pixels per entry + padding
-	panelX := float32(gsr.gameState.WindowWidth) - panelWidth - 10 // 10 pixels from right edge
-	panelY := float32(10)                                          // 10 pixels from top
+	// Leaderboard strip dimensions - full height vertical strip on right side
+	// Scale the leaderboard width proportionally with window scaling
+	baseStripWidth := 200.0 // Base width in pixels
+	stripWidth := float32(baseStripWidth * gsr.gameState.ScaleX)
+	stripHeight := float32(gsr.gameState.ActualWindowHeight)
 
-	// Render semi-transparent gray background panel
-	panelRect := &sdl.FRect{
-		X: panelX,
-		Y: panelY,
-		W: panelWidth,
-		H: panelHeight,
-	}
+	// Position at actual window's right edge using stored actual dimensions
+	stripX := float32(gsr.gameState.ActualWindowWidth) - stripWidth
+	stripY := float32(0)
 
 	// Set blend mode for transparency
 	sdl.SetRenderDrawBlendMode(renderer, sdl.BlendModeBlend)
 
-	// Draw gray background with low opacity (128 = 50% opacity)
-	sdl.SetRenderDrawColor(renderer, 64, 64, 64, 128) // Dark gray with 50% opacity
-	sdl.RenderFillRect(renderer, panelRect)
+	// Draw dark gray background for the entire strip
+	stripRect := &sdl.FRect{
+		X: stripX,
+		Y: stripY,
+		W: stripWidth,
+		H: stripHeight,
+	}
+	sdl.SetRenderDrawColor(renderer, 64, 64, 64, 255) // Dark gray, fully opaque
+	sdl.RenderFillRect(renderer, stripRect)
 
-	// Draw panel border
-	sdl.SetRenderDrawColor(renderer, 128, 128, 128, 200) // Lighter gray border
-	sdl.RenderRect(renderer, panelRect)
+	// Calculate dimensions for each player entry box - scale all dimensions
+	baseEntryHeight := 40.0  // Base height of each player box
+	baseEntryPadding := 5.0  // Base padding between entries
+	baseEntryMargin := 10.0  // Base margin from edges
+	baseColorBoxSize := 20.0 // Base size of the color indicator box
 
-	// Render text entries using bitmap font
-	textY := panelY + 10
+	entryHeight := float32(baseEntryHeight * gsr.gameState.ScaleY)
+	entryPadding := float32(baseEntryPadding * gsr.gameState.ScaleY)
+	entryMargin := float32(baseEntryMargin * gsr.gameState.ScaleX)
+	colorBoxSize := float32(baseColorBoxSize * gsr.gameState.ScaleX)
+
+	// Starting Y position for entries
+	currentY := entryPadding
+
+	// Render each player entry in a white box
 	for _, entry := range entries {
-		// Render tank name
-		nameColor := uint8(255) // White for alive tanks
+		// White box for player entry
+		entryRect := &sdl.FRect{
+			X: stripX + entryMargin,
+			Y: currentY,
+			W: stripWidth - (entryMargin * 2),
+			H: entryHeight,
+		}
+
+		// Draw white background for entry
+		sdl.SetRenderDrawColor(renderer, 255, 255, 255, 255) // White
+		sdl.RenderFillRect(renderer, entryRect)
+
+		// Draw black border around entry box
+		sdl.SetRenderDrawColor(renderer, 0, 0, 0, 255) // Black
+		sdl.RenderRect(renderer, entryRect)
+
+		// Color indicator box - small colored square before name
+		colorBoxRect := &sdl.FRect{
+			X: entryRect.X + 5,
+			Y: entryRect.Y + (entryHeight-colorBoxSize)/2, // Center vertically
+			W: colorBoxSize,
+			H: colorBoxSize,
+		}
+
+		// Get tank color and render color box
+		tankColorSDL := entry.Color.ToSDL()
+		sdl.SetRenderDrawColor(renderer, tankColorSDL.R, tankColorSDL.G, tankColorSDL.B, tankColorSDL.A)
+		sdl.RenderFillRect(renderer, colorBoxRect)
+
+		// Black border around color box
+		sdl.SetRenderDrawColor(renderer, 0, 0, 0, 255) // Black
+		sdl.RenderRect(renderer, colorBoxRect)
+
+		// Text positioning - scale the offsets
+		baseTextOffset := 10.0 // Base offset after color box
+		baseNameYOffset := 8.0 // Base Y offset for name
+		baseHpYOffset := 22.0  // Base Y offset for HP
+
+		textStartX := entryRect.X + colorBoxSize + float32(baseTextOffset*gsr.gameState.ScaleX)
+		nameY := entryRect.Y + float32(baseNameYOffset*gsr.gameState.ScaleY)
+		hpY := entryRect.Y + float32(baseHpYOffset*gsr.gameState.ScaleY)
+
+		// Render player name - black text, grayed if dead
+		nameColor := uint8(0) // Black for alive tanks
 		if !entry.IsAlive {
 			nameColor = 128 // Gray for dead tanks
 		}
-		gsr.renderBitmapText(renderer, entry.Name, panelX+10, textY, nameColor, nameColor, nameColor, 255)
+		gsr.renderBitmapText(renderer, entry.Name, textStartX, nameY, nameColor, nameColor, nameColor, 255)
 
 		// Render HP text
 		hpText := fmt.Sprintf("HP %d", entry.HP)
@@ -579,16 +635,17 @@ func (gsr *GameStateRenderer) renderLeaderboard(renderer *sdl.Renderer) error {
 		healthPercent := float32(entry.HP) / float32(entry.MaxHP)
 		var hpR, hpG, hpB uint8
 		if healthPercent > 0.6 {
-			hpR, hpG, hpB = 0, 255, 0 // Green for high health
+			hpR, hpG, hpB = 0, 150, 0 // Dark green for high health
 		} else if healthPercent > 0.3 {
-			hpR, hpG, hpB = 255, 255, 0 // Yellow for medium health
+			hpR, hpG, hpB = 200, 150, 0 // Dark yellow for medium health
 		} else {
-			hpR, hpG, hpB = 255, 0, 0 // Red for low health
+			hpR, hpG, hpB = 180, 0, 0 // Dark red for low health
 		}
 
-		gsr.renderBitmapText(renderer, hpText, panelX+120, textY, hpR, hpG, hpB, 255)
+		gsr.renderBitmapText(renderer, hpText, textStartX, hpY, hpR, hpG, hpB, 255)
 
-		textY += 10 // Move to next line (reduced spacing since text is smaller)
+		// Move to next entry position
+		currentY += entryHeight + entryPadding
 	}
 
 	// Reset blend mode
@@ -713,20 +770,6 @@ func (gsr *GameStateRenderer) renderTank(renderer *sdl.Renderer, tank *Tank, ind
 
 	// Health bar
 	gsr.renderHealthBar(renderer, tank, screenX, screenY)
-
-	// Debug info - use AI registry name instead of generic "Tank X"
-	var tankName string
-	if index < len(gsr.gameState.AIControllers) && gsr.gameState.AIControllers[index] != nil {
-		registryName := gsr.gameState.AIControllers[index].RegistryName
-		tankName = formatAIName(registryName)
-	} else {
-		tankName = fmt.Sprintf("Tank %d", index+1)
-	}
-
-	debugText := fmt.Sprintf("%s - HP:%d", tankName, tank.Health)
-	debugOffsetX := 30.0 * gsr.gameState.ScaleX
-	debugOffsetY := -10.0 * gsr.gameState.ScaleY
-	sdl.RenderDebugText(renderer, float32(screenX+debugOffsetX), float32(screenY+debugOffsetY), debugText)
 
 	return nil
 }
