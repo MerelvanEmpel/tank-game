@@ -142,11 +142,7 @@ func (gm *GameMap) setWaterTiles() {
 	// Convert existing water rectangles to tile coordinates
 	waterAreas := []struct {
 		x, y, w, h int
-	}{
-		{128, 128, 128, 64}, // Main river
-		{320, 192, 64, 144}, // River branch
-		{704, 320, 96, 128}, // Another water area
-	}
+	}{}
 
 	for _, area := range waterAreas {
 		// Convert pixel coordinates to tile coordinates

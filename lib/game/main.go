@@ -5,12 +5,10 @@ import (
 	"image"
 	"image/color"
 	_ "image/png"
-	"os"
 	"time"
 	"unsafe"
 
 	"github.com/jupiterrider/purego-sdl3/sdl"
-	"tank-game/lib/common"
 )
 
 const (
@@ -22,15 +20,6 @@ const (
 	frameMinSleep = time.Second / 100
 
 	debug = true
-)
-
-// Intro screen states
-type IntroState int
-
-const (
-	IntroStateBlackScreen IntroState = iota
-	IntroStateShowImage
-	IntroStateComplete
 )
 
 // Game states
@@ -60,16 +49,8 @@ type Main struct {
 	RenderManager *RenderManager
 
 	// Overall game mode state
-	GameMode GameModeState
-
-	// Intro screen state
-	IntroState       IntroState
-	IntroTimer       float64
-	IntroTexture     *sdl.Texture
-	IntroAudioStream *sdl.AudioStream
-	IntroAudioBuf    []byte
-	IntroAudioDev    sdl.AudioDeviceID
-	AudioPlayed      bool
+	GameMode    GameModeState
+	AudioPlayed bool
 
 	// Main menu state
 	MainMenu *MainMenu
@@ -98,11 +79,7 @@ func NewMain() *Main {
 		RenderManager: NewRenderManager(),
 
 		// Initialize game mode to intro
-		GameMode: GameModeIntro,
-
-		// Initialize intro screen state
-		IntroState: IntroStateBlackScreen,
-		IntroTimer: 0.0,
+		GameMode: GameModeGame,
 
 		// Hit sound is disabled by default
 		HitSoundEnabled: false,
@@ -141,8 +118,6 @@ func (m *Main) Run() error {
 	}
 
 	// Call the new function to place all objects
-	m.placeMapObjects()
-
 	// Load tank textures
 	m.TankTextures = NewTankTextures(m.Renderer)
 	err = m.TankTextures.Load()
@@ -164,12 +139,6 @@ func (m *Main) Run() error {
 	m.RenderManager.AddRenderer(NewMapRenderer(m.GameMap, m.GameState))
 	m.RenderManager.AddRenderer(NewGameStateRenderer(m.GameState, m.TankTextures, m.Renderer))
 
-	// Load intro screen resources
-	err = m.loadIntroResources()
-	if err != nil {
-		return fmt.Errorf("failed to load intro resources: %w", err)
-	}
-
 	// Initialize and load main menu
 	m.MainMenu = NewMainMenu(m.Renderer)
 	m.MainMenu.UpdateWindowSize(float64(windowW), float64(windowH))
@@ -187,131 +156,7 @@ func (m *Main) Run() error {
 	// Run the main loop
 	err = m.mainLoop()
 
-	// Clean up resources
-	m.cleanup()
-
 	return err
-}
-
-// placeMapObjects is a new function to define and place all map objects.
-func (m *Main) placeMapObjects() {
-	// Defines a helper function to place objects and handle errors.
-	place := func(id int, pos common.Vector2) {
-		if err := m.GameMap.PlaceObject(id, pos); err != nil {
-			fmt.Printf("failed to place object %d at (%f, %f): %v\n", id, pos.X, pos.Y, err)
-		}
-	}
-
-	// A small village near the main river
-	place(9, common.Vector2{X: 32, Y: 144})
-	place(11, common.Vector2{X: 16, Y: 192})
-	place(9, common.Vector2{X: 64, Y: 240})
-	place(1, common.Vector2{X: 80, Y: 208})
-	place(1, common.Vector2{X: 112, Y: 240})
-	place(2, common.Vector2{X: 48, Y: 224})
-
-	// A isolated house with a pool and trees in a clearing
-	place(4, common.Vector2{X: 528, Y: 400})
-	place(5, common.Vector2{X: 576, Y: 432})
-	place(1, common.Vector2{X: 608, Y: 400})
-	place(1, common.Vector2{X: 624, Y: 368})
-	place(1, common.Vector2{X: 592, Y: 368})
-	place(5, common.Vector2{X: 560, Y: 384})
-
-	// A dense cluster of trees and rocks
-	place(1, common.Vector2{X: 800, Y: 48})
-	place(1, common.Vector2{X: 816, Y: 64})
-	place(1, common.Vector2{X: 832, Y: 48})
-	place(2, common.Vector2{X: 800, Y: 80})
-	place(2, common.Vector2{X: 816, Y: 96})
-	place(5, common.Vector2{X: 832, Y: 80})
-
-	// A long line of poles
-	place(5, common.Vector2{X: 960, Y: 16})
-	place(5, common.Vector2{X: 960, Y: 48})
-	place(5, common.Vector2{X: 960, Y: 80})
-	place(5, common.Vector2{X: 960, Y: 112})
-
-	// An industrial area with more poles and a house
-	place(3, common.Vector2{X: 864, Y: 432})
-	place(5, common.Vector2{X: 896, Y: 448})
-	place(5, common.Vector2{X: 912, Y: 464})
-	place(2, common.Vector2{X: 928, Y: 480})
-	place(2, common.Vector2{X: 944, Y: 496})
-
-	// A small forest area
-	place(1, common.Vector2{X: 192, Y: 400})
-	place(1, common.Vector2{X: 208, Y: 416})
-	place(1, common.Vector2{X: 224, Y: 432})
-	place(1, common.Vector2{X: 240, Y: 448})
-	place(2, common.Vector2{X: 208, Y: 448})
-
-	// Another clearing with a house and trees
-	place(3, common.Vector2{X: 400, Y: 48})
-	place(1, common.Vector2{X: 432, Y: 64})
-	place(1, common.Vector2{X: 448, Y: 80})
-	place(5, common.Vector2{X: 416, Y: 96})
-	place(2, common.Vector2{X: 400, Y: 112})
-}
-
-func (m *Main) loadIntroResources() error {
-	// Load intro texture using dedicated function
-	err := m.loadIntroPNG()
-	if err != nil {
-		return fmt.Errorf("failed to load intro PNG: %w", err)
-	}
-
-	var audioBuf *uint8
-	var audioLen uint32
-	spec := sdl.AudioSpec{}
-	if !sdlLoadWAV("assets/sound/intro.wav", &spec, &audioBuf, &audioLen) {
-		return fmt.Errorf("failed to load WAV: %s", sdl.GetError())
-	}
-
-	// Create audio stream using SDL 3 API
-	stream := sdlOpenAudioDeviceStream(sdl.AudioDeviceDefaultPlayback, &spec, 0, nil)
-	if stream == nil {
-		return fmt.Errorf("failed to open audio device stream: %s", sdl.GetError())
-	}
-
-	// Get the device ID from the stream
-	dev := sdlGetAudioStreamDevice(stream)
-
-	m.IntroAudioStream = stream
-	m.IntroAudioBuf = unsafe.Slice(audioBuf, audioLen)
-	m.IntroAudioDev = dev
-
-	return nil
-}
-
-func (m *Main) loadIntroPNG() error {
-	file, err := os.Open("assets/image/trep.png")
-	if err != nil {
-		return fmt.Errorf("failed to open trep.png: %w", err)
-	}
-	defer file.Close()
-
-	// Decode the image
-	img, _, err := image.Decode(file)
-	if err != nil {
-		return fmt.Errorf("failed to decode trep.png: %w", err)
-	}
-
-	bounds := img.Bounds()
-	width := bounds.Dx()
-	height := bounds.Dy()
-
-	// Create SDL texture with standard RGBA format
-	m.IntroTexture = sdl.CreateTexture(m.Renderer, sdl.PixelFormatRGBA8888, sdl.TextureAccessStatic, int32(width), int32(height))
-	if m.IntroTexture == nil {
-		return fmt.Errorf("failed to create texture: %s", sdl.GetError())
-	}
-
-	// Set proper blend mode for transparency
-	sdl.SetTextureBlendMode(m.IntroTexture, sdl.BlendModeBlend)
-
-	// Upload fixed image data
-	return m.uploadFixedImageToTexture(img, m.IntroTexture)
 }
 
 func (m *Main) uploadRawImageToTexture(img image.Image, texture *sdl.Texture) error {
@@ -436,26 +281,6 @@ func (m *Main) uploadFixedImageToTexture(img image.Image, texture *sdl.Texture) 
 
 	return nil
 }
-
-func (m *Main) renderIntroPNG(dstRect *sdl.FRect) error {
-	// Completely reset renderer state
-	sdl.SetRenderDrawColor(m.Renderer, 255, 255, 255, 255)
-	sdl.SetRenderDrawBlendMode(m.Renderer, sdl.BlendModeBlend)
-
-	// Completely reset texture state
-	sdl.SetTextureColorMod(m.IntroTexture, 255, 255, 255)
-	sdl.SetTextureAlphaMod(m.IntroTexture, 255)
-	sdl.SetTextureBlendMode(m.IntroTexture, sdl.BlendModeBlend)
-
-	// Render texture
-	success := sdl.RenderTexture(m.Renderer, m.IntroTexture, nil, dstRect)
-	if !success {
-		return fmt.Errorf("failed to render intro PNG: %s", sdl.GetError())
-	}
-
-	return nil
-}
-
 func (m *Main) updateMenu(deltaSeconds float64) error {
 	// Get mouse state
 	var mouseX, mouseY float32
@@ -471,77 +296,6 @@ func (m *Main) updateMenu(deltaSeconds float64) error {
 		m.MainMenu.Reset()
 	} else if m.MainMenu.ShouldQuit() {
 		m.Running = false
-	}
-
-	return nil
-}
-
-func (m *Main) updateIntroScreen(deltaSeconds float64) {
-	m.IntroTimer += deltaSeconds
-
-	switch m.IntroState {
-	case IntroStateBlackScreen:
-		if m.IntroTimer >= introBlackScreenDuration {
-			m.IntroState = IntroStateShowImage
-			m.IntroTimer = 0.0
-			// Play intro sound using SDL 3 audio stream API
-			if m.IntroAudioStream != nil && !m.AudioPlayed {
-				// Put audio data into the stream
-				sdlPutAudioStreamData(m.IntroAudioStream, unsafe.Pointer(&m.IntroAudioBuf[0]), len(m.IntroAudioBuf))
-				// Resume the audio device to start playback
-				sdlResumeAudioDevice(m.IntroAudioDev)
-				m.AudioPlayed = true
-			}
-		}
-	case IntroStateShowImage:
-		if m.IntroTimer >= introImageDuration {
-			m.IntroState = IntroStateComplete
-			m.GameMode = GameModeMenu // Transition to menu after intro
-		}
-	}
-}
-
-func (m *Main) renderIntroScreen() error {
-	// The screen is already cleared to black in clear()
-
-	// Only render the image if we're in the show image state
-	if m.IntroState == IntroStateShowImage && m.IntroTexture != nil {
-		// Get current window dimensions from GameState
-		currentWidth := float32(m.GameState.WindowWidth)
-		currentHeight := float32(m.GameState.WindowHeight)
-
-		// Calculate scaled image size based on window size
-		// Scale the image to be approximately 1/8 of the smaller window dimension
-		// This ensures it scales proportionally with window size
-		minDimension := currentWidth
-		if currentHeight < currentWidth {
-			minDimension = currentHeight
-		}
-		imageSize := minDimension / 8.0
-
-		// Ensure minimum size of 32 pixels and maximum of 256 pixels
-		if imageSize < 32.0 {
-			imageSize = 32.0
-		} else if imageSize > 256.0 {
-			imageSize = 256.0
-		}
-
-		// Center the scaled image on the screen
-		x := (currentWidth - imageSize) / 2
-		y := (currentHeight - imageSize) / 2
-
-		dstRect := &sdl.FRect{
-			X: x,
-			Y: y,
-			W: imageSize,
-			H: imageSize,
-		}
-
-		// Render PNG with dedicated function
-		err := m.renderIntroPNG(dstRect)
-		if err != nil {
-			return err
-		}
 	}
 
 	return nil
@@ -564,13 +318,6 @@ func (m *Main) mainLoop() error {
 
 		// Handle different game modes
 		switch m.GameMode {
-		case GameModeIntro:
-			m.updateIntroScreen(deltaSeconds)
-		case GameModeMenu:
-			err = m.updateMenu(deltaSeconds)
-			if err != nil {
-				return fmt.Errorf("error while updating menu: %w", err)
-			}
 		case GameModeGame:
 			m.GameState.Update(deltaSeconds)
 		}
@@ -579,16 +326,6 @@ func (m *Main) mainLoop() error {
 
 		// Render different game modes
 		switch m.GameMode {
-		case GameModeIntro:
-			err = m.renderIntroScreen()
-			if err != nil {
-				return fmt.Errorf("error while rendering intro screen: %w", err)
-			}
-		case GameModeMenu:
-			err = m.MainMenu.Render()
-			if err != nil {
-				return fmt.Errorf("error while rendering menu: %w", err)
-			}
 		case GameModeGame:
 			err = m.RenderManager.Render(m.Renderer)
 			if err != nil {
@@ -636,31 +373,6 @@ func (m *Main) flip() error {
 func (m *Main) quit() error {
 	m.Running = false
 	return nil
-}
-
-func (m *Main) cleanup() {
-	// Clean up intro resources
-	if m.IntroTexture != nil {
-		sdl.DestroyTexture(m.IntroTexture)
-		m.IntroTexture = nil
-	}
-
-	// Clean up menu resources
-	if m.MainMenu != nil {
-		m.MainMenu.Cleanup()
-	}
-
-	// Clean up audio resources
-	if m.IntroAudioDev != 0 {
-		sdlCloseAudioDevice(m.IntroAudioDev)
-		m.IntroAudioDev = 0
-	}
-	if len(m.IntroAudioBuf) > 0 {
-		// Free the audio buffer that was allocated by SDL_LoadWAV
-		sdlFree(unsafe.Pointer(&m.IntroAudioBuf[0]))
-		m.IntroAudioBuf = nil
-	}
-	m.IntroAudioStream = nil
 }
 
 func (m *Main) toggleFullscreen() error {

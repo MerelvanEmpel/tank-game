@@ -41,7 +41,7 @@ func (ai *MaxAI) Update(tank *game.Tank, gameState *game.GameState, commands *ga
 	if nearestEnemy != nil {
 		nearestEnemyPos := nearestEnemy.GetPosition()
 		tankPos := tank.GetPosition()
-		angle := math.Atan2(nearestEnemyPos.Y-tankPos.Y, nearestEnemyPos.X-tankPos.X)
+		angle := math.Atan2(nearestEnemyPos.Y-tankPos.Y, nearestEnemyPos.X-tankPos.X) // CHEAT SHEET
 
 		angleDiff := angle - tank.Rotation
 		for angleDiff > math.Pi {
