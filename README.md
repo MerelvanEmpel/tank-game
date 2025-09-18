@@ -40,6 +40,7 @@ Tank Game is a real-time combat simulation where AI-controlled tanks fight in a 
 ```bash
 sudo apt-get update
 sudo apt-get install libsdl3-dev
+sudo dnf install SDL3_image-devel
 ```
 
 #### macOS

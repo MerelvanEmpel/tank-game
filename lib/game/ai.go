@@ -1,5 +1,7 @@
 package game
 
+import "tank-game/lib/common"
+
 // Commands represents the actions an AI can take each frame
 type Commands struct {
 	MoveForward  bool
@@ -17,64 +19,98 @@ func (c *Commands) Reset() {
 	c.Fire = false
 }
 
+type AIState struct {
+	MyTank       AIMyTankState
+	VisibleTanks []AIOtherTankState
+}
+
+type AIMyTankState struct {
+	Position common.Vector2
+	Rotation float64
+
+	Velocity common.Vector2
+}
+
+type AIOtherTankState struct {
+	Position common.Vector2
+	Rotation float64
+}
+
 // AI interface that all tank AI implementations must satisfy
 type AI interface {
 	GetName() string
-	Initialize(tank *Tank, gameState *GameState) error
-	Update(tank *Tank, gameState *GameState, commands *Commands) error
+	Initialize(state AIState)
+	Update(state AIState, commands *Commands)
 }
 
 // AIController manages an AI instance and its associated tank
 type AIController struct {
 	AI           AI
 	Tank         *Tank
-	Commands     *Commands
 	RegistryName string // Store the registry name for display purposes
+	Placement    int    // Final placement when tank dies (0 = still alive, 1 = 1st place, etc.)
 }
 
 func NewAIController(ai AI, tank *Tank, registryName string) *AIController {
 	return &AIController{
 		AI:           ai,
 		Tank:         tank,
-		Commands:     &Commands{},
 		RegistryName: registryName,
+		Placement:    0, // 0 means still alive/no placement assigned yet
 	}
 }
 
-func (aic *AIController) Initialize(gameState *GameState) error {
-	return aic.AI.Initialize(aic.Tank, gameState)
+func (aic *AIController) Initialize() {
+	state := AIState{
+		MyTank: AIMyTankState{
+			Position: aic.Tank.Position,
+			Rotation: aic.Tank.Rotation,
+			Velocity: aic.Tank.Velocity,
+		},
+	}
+
+	aic.AI.Initialize(state)
 }
 
-func (aic *AIController) Update(gameState *GameState, deltaTime float64) error {
+func (aic *AIController) Update(gameState *GameState, deltaTime float64) {
 	if !aic.Tank.IsAlive {
-		return nil
+		return
 	}
 
-	// Reset commands from previous frame
-	aic.Commands.Reset()
+	commands := Commands{}
 
-	// Let AI decide what to do
-	err := aic.AI.Update(aic.Tank, gameState, aic.Commands)
-	if err != nil {
-		return err
+	aiState := AIState{
+		MyTank: AIMyTankState{
+			Position: aic.Tank.Position,
+			Rotation: aic.Tank.Rotation,
+			Velocity: aic.Tank.Velocity,
+		},
 	}
+
+	for _, tank := range gameState.GetVisibleTanks(aic.Tank) {
+		aiState.VisibleTanks = append(aiState.VisibleTanks, AIOtherTankState{
+			Position: tank.Position,
+			Rotation: tank.Rotation,
+		})
+	}
+
+	// Let AI decide what to do with the filtered tank list
+	aic.AI.Update(aiState, &commands)
 
 	// Execute commands
-	if aic.Commands.MoveForward {
+	if commands.MoveForward {
 		aic.Tank.MoveForward(deltaTime)
 	}
-	if aic.Commands.MoveBackward {
+	if commands.MoveBackward {
 		aic.Tank.MoveBackward(deltaTime)
 	}
-	if aic.Commands.TurnLeft {
+	if commands.TurnLeft {
 		aic.Tank.TurnLeft(deltaTime)
 	}
-	if aic.Commands.TurnRight {
+	if commands.TurnRight {
 		aic.Tank.TurnRight(deltaTime)
 	}
-	if aic.Commands.Fire {
+	if commands.Fire {
 		gameState.FireProjectile(aic.Tank)
 	}
-
-	return nil
 }

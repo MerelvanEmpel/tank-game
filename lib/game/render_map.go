@@ -17,6 +17,8 @@ func NewMapRenderer(gameMap *GameMap, gameState *GameState) *MapRenderer {
 }
 
 func (mr *MapRenderer) Render(renderer *sdl.Renderer) error {
+	// The arena width has already been adjusted to account for the leaderboard
+	// So we can render the map at full arena width
 	return mr.gameMap.RenderScaled(renderer, mr.gameState.ScaleX, mr.gameState.ScaleY, mr.gameState.WindowWidth, mr.gameState.WindowHeight)
 }
 

@@ -30,17 +30,16 @@ func (ai *AdvancedAI) GetName() string {
 }
 
 // Initialize is called once at the start of the game.
-func (ai *AdvancedAI) Initialize(tank *game.Tank, gameState *game.GameState) error {
+func (ai *AdvancedAI) Initialize(state game.AIState) {
 	// Initialize state for collision detection and movement
-	ai.lastPosition = &common.Vector2{X: tank.Position.X, Y: tank.Position.Y}
+	ai.lastPosition = &common.Vector2{X: state.MyTank.Position.X, Y: state.MyTank.Position.Y}
 	ai.collisionTimer = time.NewTimer(50 * time.Millisecond)
 	ai.isStuck = false
 	ai.isReversing = false
-	return nil
 }
 
 // Update is called on every game frame to control the tank.
-func (ai *AdvancedAI) Update(tank *game.Tank, gameState *game.GameState, commands *game.Commands) error {
+func (ai *AdvancedAI) Update(state game.AIState, commands *game.Commands) {
 	// --- State-based Behavior Tree ---
 
 	// Priority 1: Handle being stuck
@@ -50,33 +49,32 @@ func (ai *AdvancedAI) Update(tank *game.Tank, gameState *game.GameState, command
 		if time.Since(ai.reversingStart).Seconds() > 1.0 {
 			ai.isReversing = false
 		}
-		return nil // Don't perform other actions while reversing
+		return // Don't perform other actions while reversing
 	}
 
-	if ai.detectStuck(tank) {
+	if ai.detectStuck(state.MyTank) {
 		ai.isStuck = true
 		ai.isReversing = true
 		ai.reversingStart = time.Now()
-		return nil
+		return
 	}
 
 	// Priority 2: Engage nearest enemy
-	nearestEnemy := ai.findNearestEnemy(tank, gameState)
-	if nearestEnemy != nil {
-		ai.engageEnemy(tank, nearestEnemy, commands)
+	nearestEnemy, enemyFound := ai.findNearestEnemy(state)
+	if enemyFound {
+		ai.engageEnemy(state.MyTank, nearestEnemy, commands)
 	} else {
 		// Priority 3: Patrol if no enemy is found
-		ai.patrol(tank, commands)
+		ai.patrol(state.MyTank, commands)
 	}
 
 	// Always update position for the next check
-	ai.lastPosition.X = tank.Position.X
-	ai.lastPosition.Y = tank.Position.Y
-	return nil
+	ai.lastPosition.X = state.MyTank.Position.X
+	ai.lastPosition.Y = state.MyTank.Position.Y
 }
 
 // detectStuck checks if the tank's speed has dropped, indicating a collision.
-func (ai *AdvancedAI) detectStuck(tank *game.Tank) bool {
+func (ai *AdvancedAI) detectStuck(tank game.AIMyTankState) bool {
 	currentSpeed := math.Sqrt(tank.Velocity.X*tank.Velocity.X + tank.Velocity.Y*tank.Velocity.Y)
 
 	// If the tank is trying to move forward but its speed is very low,
@@ -91,19 +89,21 @@ func (ai *AdvancedAI) detectStuck(tank *game.Tank) bool {
 }
 
 // engageEnemy contains the logic for targeting and attacking an enemy.
-func (ai *AdvancedAI) engageEnemy(tank *game.Tank, enemy *game.Tank, commands *game.Commands) {
+func (ai *AdvancedAI) engageEnemy(tank game.AIMyTankState, enemy game.AIOtherTankState, commands *game.Commands) {
 	// Predict enemy's future position to improve targeting accuracy
 	projectileSpeed := 200.0 // Assuming a constant projectile speed
-	dist := ai.getDistance(tank.Position, enemy.Position)
+	tankPos := tank.Position
+	enemyPos := enemy.Position
+	dist := ai.getDistance(tankPos, enemyPos)
 	timeToTarget := dist / projectileSpeed
 
 	// Predict enemy's future position based on their velocity
-	predictedX := enemy.Position.X + enemy.Velocity.X*timeToTarget
-	predictedY := enemy.Position.Y + enemy.Velocity.Y*timeToTarget
+	predictedX := enemyPos.X + 0*timeToTarget // TODO 0 was enemy Velocity.X
+	predictedY := enemyPos.Y + 0*timeToTarget // TODO 0 was enemy Velocity.Y
 	predictedPosition := common.Vector2{X: predictedX, Y: predictedY}
 
 	// Calculate angle to the predicted position
-	targetAngle := math.Atan2(predictedPosition.Y-tank.Position.Y, predictedPosition.X-tank.Position.X)
+	targetAngle := math.Atan2(predictedPosition.Y-tankPos.Y, predictedPosition.X-tankPos.X)
 	angleDiff := targetAngle - tank.Rotation
 
 	// Normalize angle difference to be within [-π, π]
@@ -116,39 +116,36 @@ func (ai *AdvancedAI) engageEnemy(tank *game.Tank, enemy *game.Tank, commands *g
 		commands.TurnLeft = true
 	}
 
-	// Fire if we are well-aimed and can fire
-	if math.Abs(angleDiff) < 0.1 && tank.CanFire() {
-		commands.Fire = true
-	}
+	commands.Fire = true
 
 	// Move forward to maintain pressure, but don't get stuck
 	commands.MoveForward = true
 }
 
 // patrol implements a simple movement pattern when no enemies are in sight.
-func (ai *AdvancedAI) patrol(tank *game.Tank, commands *game.Commands) {
+func (ai *AdvancedAI) patrol(tank game.AIMyTankState, commands *game.Commands) {
 	// A simple patrol by just moving forward and turning randomly to explore
 	commands.MoveForward = true
 	// You could add logic here to navigate to a target patrol point
 }
 
 // findNearestEnemy finds the closest living enemy tank.
-func (ai *AdvancedAI) findNearestEnemy(myTank *game.Tank, gameState *game.GameState) *game.Tank {
-	var nearest *game.Tank
+func (ai *AdvancedAI) findNearestEnemy(state game.AIState) (game.AIOtherTankState, bool) {
+	if len(state.VisibleTanks) == 0 {
+		return game.AIOtherTankState{}, false
+	}
+
+	var nearest game.AIOtherTankState
 	minDistance := math.MaxFloat64
 
-	for _, tank := range gameState.Tanks {
-		if tank == myTank || !tank.IsAlive {
-			continue
-		}
-
-		distance := ai.getDistance(myTank.Position, tank.Position)
+	for _, tank := range state.VisibleTanks {
+		distance := ai.getDistance(state.MyTank.Position, tank.Position)
 		if distance < minDistance {
 			minDistance = distance
 			nearest = tank
 		}
 	}
-	return nearest
+	return nearest, true
 }
 
 // getDistance calculates the Euclidean distance between two points.

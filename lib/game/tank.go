@@ -3,8 +3,6 @@ package game
 import (
 	"math"
 	"tank-game/lib/common"
-
-	"github.com/jupiterrider/purego-sdl3/sdl"
 )
 
 type Tank struct {
@@ -35,10 +33,10 @@ type Tank struct {
 	MaxFireCooldown float64
 }
 
-func NewTank(position common.Vector2, color common.Color) *Tank {
+func NewTank(position common.Vector2, rotation float64, color common.Color) *Tank {
 	return &Tank{
 		Position: position,
-		Rotation: 0,
+		Rotation: rotation,
 
 		Color: color,
 
@@ -48,7 +46,7 @@ func NewTank(position common.Vector2, color common.Color) *Tank {
 		Health:           100,
 		MaxHealth:        100,
 		Speed:            100,
-		ViewRange:        200,
+		ViewRange:        300,
 		ProjectileDamage: 5,
 
 		// Default physics
@@ -156,6 +154,17 @@ func (t *Tank) TakeDamage(damage int) {
 	}
 }
 
+func (t *Tank) AddHealth(amount int) {
+	if !t.IsAlive {
+		return
+	}
+
+	t.Health += amount
+	if t.Health > t.MaxHealth {
+		t.Health = t.MaxHealth
+	}
+}
+
 func (t *Tank) GetBarrelEnd() common.Vector2 {
 	barrelLength := 25.0
 	return common.Vector2{
@@ -170,8 +179,4 @@ func (t *Tank) CanFire() bool {
 
 func (t *Tank) StartFireCooldown() {
 	t.FireCooldown = t.MaxFireCooldown
-}
-
-func (t *Tank) Render(surface *sdl.Surface) {
-
 }

@@ -1,27 +1,16 @@
 package main
 
 import (
-	"math/rand"
+	"fmt"
+	"math/rand/v2"
 	"runtime"
 	"tank-game/ai"
 	"tank-game/lib/common"
 	"tank-game/lib/game"
-	"time"
 )
 
-func main() {
-	runtime.LockOSThread()
-
-	// Initialize random seed
-	rand.Seed(time.Now().UnixNano())
-
-	main := game.NewMain()
-
-	// Initialize the GameMap in GameState before spawning tanks
-	// This ensures water detection works during spawning
-	// Use the same GameMap instance that's already in Main
-	main.GameState.SetGameMap(main.GameMap)
-
+// spawnTanks creates and spawns all AI-controlled tanks in the game state
+func spawnTanks(gameState *game.GameState) error {
 	// Initialize AI-controlled tanks with random positions
 	allAIs := ai.GetAllAIs()
 	colors := []common.Color{
@@ -47,7 +36,8 @@ func main() {
 	}
 
 	// Arena bounds (from game constants)
-	arenaWidth := 1024.0
+	// Reduced width to account for leaderboard strip (200 pixels)
+	arenaWidth := 824.0 // 1024 - 200 (leaderboard width)
 	arenaHeight := 512.0
 	tankRadius := 15.0 // Half of tank size (30x30) - must match collision detection
 
@@ -67,7 +57,7 @@ func main() {
 			randomY := tankRadius + rand.Float64()*(arenaHeight-2*tankRadius)
 			testPos := common.Vector2{X: randomX, Y: randomY}
 
-			if main.GameState.IsValidPosition(testPos, tankRadius) {
+			if gameState.IsValidPosition(testPos, tankRadius) {
 				randomPos = testPos
 				validPositionFound = true
 				break
@@ -82,7 +72,7 @@ func main() {
 			for gridY := tankRadius + gridSize; gridY < arenaHeight-tankRadius && !found; gridY += gridSize {
 				for gridX := tankRadius + gridSize; gridX < arenaWidth-tankRadius && !found; gridX += gridSize {
 					testPos := common.Vector2{X: gridX, Y: gridY}
-					if main.GameState.IsValidPosition(testPos, tankRadius) {
+					if gameState.IsValidPosition(testPos, tankRadius) {
 						randomPos = testPos
 						found = true
 					}
@@ -106,33 +96,53 @@ func main() {
 
 				// Try each safe position until we find one that works
 				for _, safePos := range safePositions {
-					if main.GameState.IsValidPosition(safePos, tankRadius) {
+					if gameState.IsValidPosition(safePos, tankRadius) {
 						randomPos = safePos
 						found = true
 						break
 					}
 				}
 
-				// If even safe positions fail, use a position offset by tank index
+				// If even safe positions fail, try more systematic fallback positions
 				// This spreads tanks out and reduces collision chance
 				if !found {
-					randomPos = common.Vector2{X: 100 + float64(i*60), Y: 100}
-					// Final validation - if this is still invalid, force it to be valid
-					if !main.GameState.IsValidPosition(randomPos, tankRadius) {
-						// Move to a definitely safe area (far from water)
-						randomPos = common.Vector2{X: 800 + float64(i*30), Y: 100}
+					// Try a wider grid of fallback positions, all properly validated
+					fallbackPositions := []common.Vector2{
+						{X: 100 + float64(i*60), Y: 100},
+						{X: 800 + float64(i*30), Y: 100},
+						{X: 100 + float64(i*40), Y: 300},
+						{X: 700 + float64(i*25), Y: 300},
+						{X: 200 + float64(i*50), Y: 150},
+						{X: 600 + float64(i*35), Y: 350},
+						{X: 150 + float64(i*45), Y: 250},
+						{X: 750 + float64(i*20), Y: 200},
+					}
+
+					// Try each fallback position with proper validation
+					for _, fallbackPos := range fallbackPositions {
+						if gameState.IsValidPosition(fallbackPos, tankRadius) {
+							randomPos = fallbackPos
+							found = true
+							break
+						}
+					}
+
+					// If still no valid position found, skip this AI (should be extremely rare)
+					if !found {
+						fmt.Printf("Warning: Could not find valid spawn position for AI %s, skipping\n", name)
+						continue
 					}
 				}
 			}
 		}
 
-		tank := game.NewTank(randomPos, colors[i])
-		main.GameState.AddTank(tank)
+		tank := game.NewTank(randomPos, rand.Float64(), colors[i])
+		gameState.AddTank(tank)
 
 		aiInstance := constructor()
-		err := main.GameState.AddAI(aiInstance, tank, name)
+		err := gameState.AddAI(aiInstance, tank, name)
 		if err != nil {
-			panic(err)
+			return fmt.Errorf("failed to add AI %s: %w", name, err)
 		}
 
 		// Use AI name for debugging
@@ -140,7 +150,29 @@ func main() {
 		i++
 	}
 
-	err := main.Run()
+	return nil
+}
+
+func main() {
+	runtime.LockOSThread()
+
+	main := game.NewMain()
+
+	// Initialize the GameMap in GameState before spawning tanks
+	// This ensures water detection works during spawning
+	// Use the same GameMap instance that's already in Main
+	main.GameState.SetGameMap(main.GameMap)
+
+	// Set the spawn tanks callback
+	main.SpawnTanksCallback = spawnTanks
+
+	// Spawn initial tanks
+	err := spawnTanks(main.GameState)
+	if err != nil {
+		panic(fmt.Errorf("failed to spawn initial tanks: %w", err))
+	}
+
+	err = main.Run()
 	if err != nil {
 		panic(err)
 	}
