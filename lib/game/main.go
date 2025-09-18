@@ -409,8 +409,6 @@ func (m *Main) ResetGame() error {
 		return nil
 	}
 
-	fmt.Println("Resetting game...")
-
 	// Store current actual window dimensions to preserve scaling
 	currentWindowWidth := m.GameState.ActualWindowWidth
 	currentWindowHeight := m.GameState.ActualWindowHeight

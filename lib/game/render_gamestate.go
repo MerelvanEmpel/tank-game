@@ -466,6 +466,11 @@ var bitmapFont = map[rune][][]bool{
 
 // renderBitmapText renders text using the bitmap font
 func (gsr *GameStateRenderer) renderBitmapText(renderer *sdl.Renderer, text string, x, y float32, r, g, b, a uint8) {
+	gsr.renderBitmapTextScaled(renderer, text, x, y, r, g, b, a, 1.0, 1.0)
+}
+
+// renderBitmapTextScaled renders text using the bitmap font with scaling
+func (gsr *GameStateRenderer) renderBitmapTextScaled(renderer *sdl.Renderer, text string, x, y float32, r, g, b, a uint8, scaleX, scaleY float64) {
 	sdl.SetRenderDrawColor(renderer, r, g, b, a)
 
 	currentX := x
@@ -473,7 +478,7 @@ func (gsr *GameStateRenderer) renderBitmapText(renderer *sdl.Renderer, text stri
 		pattern, exists := bitmapFont[char]
 		if !exists {
 			// Skip unknown characters
-			currentX += 6 // Move forward for spacing
+			currentX += float32(6.0 * scaleX) // Move forward for spacing
 			continue
 		}
 
@@ -482,17 +487,17 @@ func (gsr *GameStateRenderer) renderBitmapText(renderer *sdl.Renderer, text stri
 			for col := 0; col < len(pattern[row]); col++ {
 				if pattern[row][col] {
 					pixelRect := &sdl.FRect{
-						X: currentX + float32(col),
-						Y: y + float32(row),
-						W: 1,
-						H: 1,
+						X: currentX + float32(float64(col)*scaleX),
+						Y: y + float32(float64(row)*scaleY),
+						W: float32(scaleX),
+						H: float32(scaleY),
 					}
 					sdl.RenderFillRect(renderer, pixelRect)
 				}
 			}
 		}
 
-		currentX += 6 // Move to next character position (5 pixels + 1 space)
+		currentX += float32(6.0 * scaleX) // Move to next character position (5 pixels + 1 space)
 	}
 }
 
@@ -626,7 +631,7 @@ func (gsr *GameStateRenderer) renderLeaderboard(renderer *sdl.Renderer) error {
 		if !entry.IsAlive {
 			nameColor = 128 // Gray for dead tanks
 		}
-		gsr.renderBitmapText(renderer, entry.Name, textStartX, nameY, nameColor, nameColor, nameColor, 255)
+		gsr.renderBitmapTextScaled(renderer, entry.Name, textStartX, nameY, nameColor, nameColor, nameColor, 255, gsr.gameState.ScaleX, gsr.gameState.ScaleY)
 
 		// Render HP text
 		hpText := fmt.Sprintf("HP %d", entry.HP)
@@ -642,7 +647,7 @@ func (gsr *GameStateRenderer) renderLeaderboard(renderer *sdl.Renderer) error {
 			hpR, hpG, hpB = 180, 0, 0 // Dark red for low health
 		}
 
-		gsr.renderBitmapText(renderer, hpText, textStartX, hpY, hpR, hpG, hpB, 255)
+		gsr.renderBitmapTextScaled(renderer, hpText, textStartX, hpY, hpR, hpG, hpB, 255, gsr.gameState.ScaleX, gsr.gameState.ScaleY)
 
 		// Move to next entry position
 		currentY += entryHeight + entryPadding
