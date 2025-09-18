@@ -340,6 +340,14 @@ func (gs *GameState) IsValidPosition(position common.Vector2, tankRadius float64
 		return false
 	}
 
+	// Check collision with objects if map is available
+	if gs.GameMap != nil {
+		objectManager := gs.GameMap.GetObjectManager()
+		if objectManager != nil && objectManager.CheckCollision(position, tankRadius) {
+			return false
+		}
+	}
+
 	// Check collision with existing tanks
 	minDistance := tankRadius * 2 // Minimum distance between tank centers
 	for _, tank := range gs.Tanks {

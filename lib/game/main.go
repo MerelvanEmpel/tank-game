@@ -195,13 +195,65 @@ func (m *Main) placeMapObjects() {
 		}
 	}
 
-	place(1, common.Vector2{X: 32, Y: 144})
-	place(1, common.Vector2{X: 16, Y: 192})
-	place(1, common.Vector2{X: 64, Y: 240})
+	// A small village near the main river
+	place(3, common.Vector2{X: 32, Y: 144})
+	place(4, common.Vector2{X: 16, Y: 192})
+	place(3, common.Vector2{X: 64, Y: 240})
 	place(1, common.Vector2{X: 80, Y: 208})
 	place(1, common.Vector2{X: 112, Y: 240})
-	place(1, common.Vector2{X: 48, Y: 224})
+	place(2, common.Vector2{X: 48, Y: 224})
 
+	// A group of rocks and trees near the river branch
+	place(2, common.Vector2{X: 304, Y: 176})
+	place(2, common.Vector2{X: 352, Y: 176})
+	place(1, common.Vector2{X: 288, Y: 224})
+	place(1, common.Vector2{X: 304, Y: 272})
+	place(1, common.Vector2{X: 368, Y: 288})
+	place(5, common.Vector2{X: 336, Y: 256})
+	place(5, common.Vector2{X: 384, Y: 224})
+
+	// A isolated house with a pool and trees in a clearing
+	place(4, common.Vector2{X: 528, Y: 400})
+	place(7, common.Vector2{X: 576, Y: 432})
+	place(1, common.Vector2{X: 608, Y: 400})
+	place(1, common.Vector2{X: 624, Y: 368})
+	place(1, common.Vector2{X: 592, Y: 368})
+	place(5, common.Vector2{X: 560, Y: 384})
+
+	// A dense cluster of trees and rocks
+	place(1, common.Vector2{X: 800, Y: 48})
+	place(1, common.Vector2{X: 816, Y: 64})
+	place(1, common.Vector2{X: 832, Y: 48})
+	place(2, common.Vector2{X: 800, Y: 80})
+	place(2, common.Vector2{X: 816, Y: 96})
+	place(5, common.Vector2{X: 832, Y: 80})
+
+	// A long line of poles
+	place(6, common.Vector2{X: 960, Y: 16})
+	place(6, common.Vector2{X: 960, Y: 48})
+	place(6, common.Vector2{X: 960, Y: 80})
+	place(6, common.Vector2{X: 960, Y: 112})
+
+	// An industrial area with more poles and a house
+	place(3, common.Vector2{X: 864, Y: 432})
+	place(6, common.Vector2{X: 896, Y: 448})
+	place(6, common.Vector2{X: 912, Y: 464})
+	place(2, common.Vector2{X: 928, Y: 480})
+	place(2, common.Vector2{X: 944, Y: 496})
+
+	// A small forest area
+	place(1, common.Vector2{X: 192, Y: 400})
+	place(1, common.Vector2{X: 208, Y: 416})
+	place(1, common.Vector2{X: 224, Y: 432})
+	place(1, common.Vector2{X: 240, Y: 448})
+	place(2, common.Vector2{X: 208, Y: 448})
+
+	// Another clearing with a house and trees
+	place(3, common.Vector2{X: 400, Y: 48})
+	place(1, common.Vector2{X: 432, Y: 64})
+	place(1, common.Vector2{X: 448, Y: 80})
+	place(5, common.Vector2{X: 416, Y: 96})
+	place(2, common.Vector2{X: 400, Y: 112})
 }
 
 func (m *Main) loadIntroResources() error {

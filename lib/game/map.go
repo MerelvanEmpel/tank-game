@@ -206,8 +206,17 @@ func (gm *GameMap) IsValidTankPosition(position common.Vector2, tankRadius float
 		}
 	}
 
-	// Also check center
-	return !gm.IsWater(position)
+	// Also check center for water
+	if gm.IsWater(position) {
+		return false
+	}
+
+	// Check collision with objects
+	if gm.objectManager != nil && gm.objectManager.CheckCollision(position, tankRadius) {
+		return false
+	}
+
+	return true
 }
 
 func (gm *GameMap) Render(renderer *sdl.Renderer) error {

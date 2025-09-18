@@ -8,11 +8,13 @@ import (
 )
 
 const (
-	ObjectSize      = 32  // Each object is 32x32 pixels
-	SpriteSheetSize = 128 // Sprite sheet is 128x128 pixels
-	ObjectsPerRow   = 4   // 4 objects per row in the sprite sheet
-	ObjectsPerCol   = 4   // 4 objects per column in the sprite sheet
-	TotalObjects    = 16  // Total number of objects (4x4 = 16)
+	ObjectSize            = 32  // Each object is 32x32 pixels
+	ObjectCollisionWidth  = 16  // Collision box width is 16 pixels (centered in 32x32)
+	ObjectCollisionHeight = 32  // Collision box height is 32 pixels (centered in 32x32)
+	SpriteSheetSize       = 128 // Sprite sheet is 128x128 pixels
+	ObjectsPerRow         = 4   // 4 objects per row in the sprite sheet
+	ObjectsPerCol         = 4   // 4 objects per column in the sprite sheet
+	TotalObjects          = 16  // Total number of objects (4x4 = 16)
 )
 
 // Object represents a single object that can be placed on the map
@@ -125,6 +127,34 @@ func (om *ObjectManager) RemoveObject(position common.Vector2) bool {
 // GetPlacedObjects returns all objects placed on the map
 func (om *ObjectManager) GetPlacedObjects() []*PlacedObject {
 	return om.placedObjects
+}
+
+// CheckCollision checks if a position with given radius collides with any placed objects
+func (om *ObjectManager) CheckCollision(position common.Vector2, radius float64) bool {
+	for _, placedObj := range om.placedObjects {
+		// Calculate object center (since position is top-left corner of the 32x32 object)
+		objCenterX := placedObj.Position.X + ObjectSize/2
+		objCenterY := placedObj.Position.Y + ObjectSize/2
+
+		// Calculate object collision box bounds (centered in the 32x32 object)
+		objLeft := objCenterX - ObjectCollisionWidth/2
+		objRight := objCenterX + ObjectCollisionWidth/2
+		objTop := objCenterY - ObjectCollisionHeight/2
+		objBottom := objCenterY + ObjectCollisionHeight/2
+
+		// Calculate tank collision box bounds (circular tank treated as square for simplicity)
+		tankLeft := position.X - radius
+		tankRight := position.X + radius
+		tankTop := position.Y - radius
+		tankBottom := position.Y + radius
+
+		// Check for AABB collision
+		if tankRight > objLeft && tankLeft < objRight &&
+			tankBottom > objTop && tankTop < objBottom {
+			return true // Collision detected
+		}
+	}
+	return false // No collision
 }
 
 // ClearAllObjects removes all placed objects from the map
