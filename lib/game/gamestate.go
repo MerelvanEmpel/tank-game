@@ -33,6 +33,7 @@ type GameState struct {
 	// Game state
 	GameTime  float64
 	IsRunning bool
+	DebugMode bool
 
 	// Map reference for collision detection
 	GameMap *GameMap

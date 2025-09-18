@@ -84,6 +84,9 @@ type Main struct {
 	GameState    *GameState
 	GameMap      *GameMap
 	TankTextures *TankTextures
+
+	// Tank spawning callback
+	SpawnTanksCallback func(*GameState) error
 }
 
 func NewMain() *Main {
@@ -126,6 +129,10 @@ func (m *Main) Run() error {
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeF11, m.toggleFullscreen))
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeMinus, m.toggleHitSound))
 	m.InputManager.AddHandler(NewWindowResizeInputHandler(m.onWindowResize))
+
+	// Add debug mode and game reset keybind handlers
+	m.InputManager.AddHandler(NewDebugModeKeybindHandler(m))
+	m.InputManager.AddHandler(NewGameResetKeybindHandler(m))
 
 	// Load the game map
 	err := m.GameMap.Load(m.Renderer, "assets/image/map.png")
@@ -196,25 +203,16 @@ func (m *Main) placeMapObjects() {
 	}
 
 	// A small village near the main river
-	place(3, common.Vector2{X: 32, Y: 144})
-	place(4, common.Vector2{X: 16, Y: 192})
-	place(3, common.Vector2{X: 64, Y: 240})
+	place(9, common.Vector2{X: 32, Y: 144})
+	place(11, common.Vector2{X: 16, Y: 192})
+	place(9, common.Vector2{X: 64, Y: 240})
 	place(1, common.Vector2{X: 80, Y: 208})
 	place(1, common.Vector2{X: 112, Y: 240})
 	place(2, common.Vector2{X: 48, Y: 224})
 
-	// A group of rocks and trees near the river branch
-	place(2, common.Vector2{X: 304, Y: 176})
-	place(2, common.Vector2{X: 352, Y: 176})
-	place(1, common.Vector2{X: 288, Y: 224})
-	place(1, common.Vector2{X: 304, Y: 272})
-	place(1, common.Vector2{X: 368, Y: 288})
-	place(5, common.Vector2{X: 336, Y: 256})
-	place(5, common.Vector2{X: 384, Y: 224})
-
 	// A isolated house with a pool and trees in a clearing
 	place(4, common.Vector2{X: 528, Y: 400})
-	place(7, common.Vector2{X: 576, Y: 432})
+	place(5, common.Vector2{X: 576, Y: 432})
 	place(1, common.Vector2{X: 608, Y: 400})
 	place(1, common.Vector2{X: 624, Y: 368})
 	place(1, common.Vector2{X: 592, Y: 368})
@@ -229,15 +227,15 @@ func (m *Main) placeMapObjects() {
 	place(5, common.Vector2{X: 832, Y: 80})
 
 	// A long line of poles
-	place(6, common.Vector2{X: 960, Y: 16})
-	place(6, common.Vector2{X: 960, Y: 48})
-	place(6, common.Vector2{X: 960, Y: 80})
-	place(6, common.Vector2{X: 960, Y: 112})
+	place(5, common.Vector2{X: 960, Y: 16})
+	place(5, common.Vector2{X: 960, Y: 48})
+	place(5, common.Vector2{X: 960, Y: 80})
+	place(5, common.Vector2{X: 960, Y: 112})
 
 	// An industrial area with more poles and a house
 	place(3, common.Vector2{X: 864, Y: 432})
-	place(6, common.Vector2{X: 896, Y: 448})
-	place(6, common.Vector2{X: 912, Y: 464})
+	place(5, common.Vector2{X: 896, Y: 448})
+	place(5, common.Vector2{X: 912, Y: 464})
 	place(2, common.Vector2{X: 928, Y: 480})
 	place(2, common.Vector2{X: 944, Y: 496})
 
@@ -677,6 +675,56 @@ func (m *Main) toggleHitSound() error {
 	} else {
 		fmt.Println("Hit sound disabled")
 	}
+	return nil
+}
+
+func (m *Main) ToggleDebugMode() error {
+	m.GameState.DebugMode = !m.GameState.DebugMode
+	if m.GameState.DebugMode {
+		fmt.Println("Debug mode enabled")
+	} else {
+		fmt.Println("Debug mode disabled")
+	}
+	return nil
+}
+
+func (m *Main) ResetGame() error {
+	// Only reset if we're in game mode
+	if m.GameMode != GameModeGame {
+		return nil
+	}
+
+	fmt.Println("Resetting game...")
+
+	// Store current window dimensions to preserve scaling
+	currentWindowWidth := m.GameState.WindowWidth
+	currentWindowHeight := m.GameState.WindowHeight
+
+	// Create a new game state with the original arena dimensions
+	m.GameState = NewGameState(windowW, windowH)
+
+	// Restore the current window dimensions to preserve scaling
+	m.GameState.UpdateWindowSize(currentWindowWidth, currentWindowHeight)
+
+	// Re-set the map reference
+	m.GameState.SetGameMap(m.GameMap)
+
+	// Re-set the hit sound callback
+	m.GameState.HitSoundCallback = m.playHitSound
+
+	// Spawn tanks using the callback if available
+	if m.SpawnTanksCallback != nil {
+		err := m.SpawnTanksCallback(m.GameState)
+		if err != nil {
+			return fmt.Errorf("failed to spawn tanks during reset: %w", err)
+		}
+	}
+
+	// Clear and re-add renderers to ensure clean state
+	m.RenderManager = NewRenderManager()
+	m.RenderManager.AddRenderer(NewMapRenderer(m.GameMap, m.GameState))
+	m.RenderManager.AddRenderer(NewGameStateRenderer(m.GameState, m.TankTextures, m.Renderer))
+
 	return nil
 }
 

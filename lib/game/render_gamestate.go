@@ -634,6 +634,11 @@ func (gsr *GameStateRenderer) Render(renderer *sdl.Renderer) error {
 		return err
 	}
 
+	// Render debug mode text if enabled
+	if gsr.gameState.DebugMode {
+		gsr.renderBitmapText(renderer, "DEBUG MODE", 10, 10, 255, 255, 255, 255)
+	}
+
 	return nil
 }
 
