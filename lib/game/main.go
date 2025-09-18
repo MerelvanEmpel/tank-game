@@ -10,6 +10,7 @@ import (
 	"unsafe"
 
 	"github.com/jupiterrider/purego-sdl3/sdl"
+	"tank-game/lib/common"
 )
 
 const (
@@ -132,6 +133,9 @@ func (m *Main) Run() error {
 		return fmt.Errorf("failed to load map: %w", err)
 	}
 
+	// Call the new function to place all objects
+	m.placeMapObjects()
+
 	// Load tank textures
 	m.TankTextures = NewTankTextures(m.Renderer)
 	err = m.TankTextures.Load()
@@ -146,7 +150,7 @@ func (m *Main) Run() error {
 	m.GameState.HitSoundCallback = m.playHitSound
 
 	//if debug {
-	//	m.RenderManager.AddRenderer(NewFPSRenderer(m.Font, common.NewColorWhite()))
+	// m.RenderManager.AddRenderer(NewFPSRenderer(m.Font, common.NewColorWhite()))
 	//}
 
 	// Add renderers in order (map first, then game objects)
@@ -180,6 +184,24 @@ func (m *Main) Run() error {
 	m.cleanup()
 
 	return err
+}
+
+// placeMapObjects is a new function to define and place all map objects.
+func (m *Main) placeMapObjects() {
+	// Defines a helper function to place objects and handle errors.
+	place := func(id int, pos common.Vector2) {
+		if err := m.GameMap.PlaceObject(id, pos); err != nil {
+			fmt.Printf("failed to place object %d at (%f, %f): %v\n", id, pos.X, pos.Y, err)
+		}
+	}
+
+	place(1, common.Vector2{X: 32, Y: 144})
+	place(1, common.Vector2{X: 16, Y: 192})
+	place(1, common.Vector2{X: 64, Y: 240})
+	place(1, common.Vector2{X: 80, Y: 208})
+	place(1, common.Vector2{X: 112, Y: 240})
+	place(1, common.Vector2{X: 48, Y: 224})
+
 }
 
 func (m *Main) loadIntroResources() error {
