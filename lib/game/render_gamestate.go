@@ -672,6 +672,14 @@ func (gsr *GameStateRenderer) Render(renderer *sdl.Renderer) error {
 		}
 	}
 
+	// Render debug collision circles if debug mode is enabled
+	if gsr.gameState.DebugMode {
+		err := gsr.renderDebugCollisionCircles(renderer)
+		if err != nil {
+			return err
+		}
+	}
+
 	// Render projectiles
 	for _, projectile := range gsr.gameState.Projectiles {
 		if !projectile.IsActive {
@@ -852,6 +860,59 @@ func (gsr *GameStateRenderer) renderProjectile(renderer *sdl.Renderer, projectil
 	sdl.RenderFillRect(renderer, projectileRect)
 
 	return nil
+}
+
+// renderDebugCollisionCircles draws white circles around tanks to visualize collision boxes
+func (gsr *GameStateRenderer) renderDebugCollisionCircles(renderer *sdl.Renderer) error {
+	// Set color to white for collision circles
+	sdl.SetRenderDrawColor(renderer, 255, 255, 255, 255)
+
+	for _, tank := range gsr.gameState.Tanks {
+		if !tank.IsAlive {
+			continue
+		}
+
+		// Transform tank position to screen coordinates
+		screenX, screenY := gsr.gameState.GameToScreen(tank.Position.X, tank.Position.Y)
+
+		// Scale the collision radius based on current scaling factors
+		scaledRadius := float32(TankRadius * gsr.gameState.ScaleX)
+
+		// Draw circle using the helper function
+		gsr.drawCircle(renderer, int32(screenX), int32(screenY), int32(scaledRadius))
+	}
+
+	return nil
+}
+
+// drawCircle draws a circle outline using SDL line drawing
+func (gsr *GameStateRenderer) drawCircle(renderer *sdl.Renderer, centerX, centerY, radius int32) {
+	// Use Bresenham's circle algorithm to draw circle outline
+	x := radius
+	y := int32(0)
+	err := int32(0)
+
+	for x >= y {
+		// Draw 8 points for each octant (convert to float32 for SDL)
+		sdl.RenderPoint(renderer, float32(centerX+x), float32(centerY+y))
+		sdl.RenderPoint(renderer, float32(centerX+y), float32(centerY+x))
+		sdl.RenderPoint(renderer, float32(centerX-y), float32(centerY+x))
+		sdl.RenderPoint(renderer, float32(centerX-x), float32(centerY+y))
+		sdl.RenderPoint(renderer, float32(centerX-x), float32(centerY-y))
+		sdl.RenderPoint(renderer, float32(centerX-y), float32(centerY-x))
+		sdl.RenderPoint(renderer, float32(centerX+y), float32(centerY-x))
+		sdl.RenderPoint(renderer, float32(centerX+x), float32(centerY-y))
+
+		if err <= 0 {
+			y++
+			err += 2*y + 1
+		}
+
+		if err > 0 {
+			x--
+			err -= 2*x + 1
+		}
+	}
 }
 
 func (gsr *GameStateRenderer) renderHealthPopups(renderer *sdl.Renderer) error {

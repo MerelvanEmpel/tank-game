@@ -5,6 +5,9 @@ import (
 	"tank-game/lib/common"
 )
 
+// TankRadius defines the collision radius for tanks (half of tank size)
+const TankRadius = 10.0
+
 type HealthPopup struct {
 	Position    common.Vector2
 	Text        string
@@ -283,7 +286,7 @@ func (gs *GameState) Update(deltaTime float64) {
 }
 
 func (gs *GameState) keepTankInBounds(tank *Tank) {
-	tankRadius := 15.0
+	tankRadius := TankRadius
 	pos := tank.Position
 
 	// Keep within arena bounds
@@ -416,7 +419,7 @@ func (gs *GameState) IsTankValid(tank *Tank) bool {
 }
 
 func (gs *GameState) handleTankCollisions() {
-	tankRadius := 15.0 // Half of tank size (25x25)
+	tankRadius := TankRadius // Half of tank size (25x25)
 
 	for i, tankA := range gs.Tanks {
 		if !tankA.IsAlive {
