@@ -30,20 +30,19 @@ func (ai *MaxAI) GetName() string {
 	return ai.name
 }
 
-func (ai *MaxAI) Initialize(tank *game.Tank, gameState *game.GameState) error {
-	return nil
+func (ai *MaxAI) Initialize(_ game.AIState) {
 }
 
-func (ai *MaxAI) Update(tank *game.Tank, gameState *game.GameState, commands *game.Commands) error {
+func (ai *MaxAI) Update(state game.AIState, commands *game.Commands) {
 	commands.MoveForward = true
 
-	nearestEnemy := ai.findNearestEnemy(tank, gameState)
-	if nearestEnemy != nil {
-		nearestEnemyPos := nearestEnemy.GetPosition()
-		tankPos := tank.GetPosition()
+	nearestEnemy, enemyFound := ai.findNearestEnemy(state)
+	if enemyFound {
+		nearestEnemyPos := nearestEnemy.Position
+		tankPos := state.MyTank.Position
 		angle := math.Atan2(nearestEnemyPos.Y-tankPos.Y, nearestEnemyPos.X-tankPos.X) // CHEAT SHEET
 
-		angleDiff := angle - tank.Rotation
+		angleDiff := angle - state.MyTank.Rotation
 		for angleDiff > math.Pi {
 			angleDiff -= 2 * math.Pi
 		}
@@ -67,7 +66,7 @@ func (ai *MaxAI) Update(tank *game.Tank, gameState *game.GameState, commands *ga
 	}
 
 	notMoved := false
-	tankPos := tank.GetPosition()
+	tankPos := state.MyTank.Position
 	if int(ai.lastPos.X*100) == int(tankPos.X*100) && int(ai.lastPos.Y*100) == int(tankPos.Y*100) && ai.moveCooldown > 0 {
 		notMoved = true
 	}
@@ -100,26 +99,28 @@ func (ai *MaxAI) Update(tank *game.Tank, gameState *game.GameState, commands *ga
 	if ai.evadeCooldown > 0 {
 		ai.evadeCooldown -= 1
 	}
-
-	return nil
 }
 
-func (ai *MaxAI) findNearestEnemy(myTank *game.Tank, gameState *game.GameState) *game.Tank {
-	var nearest *game.Tank
+func (ai *MaxAI) findNearestEnemy(state game.AIState) (game.AIOtherTankState, bool) {
+	if len(state.VisibleTanks) == 0 {
+		return game.AIOtherTankState{}, false
+	}
+
+	var nearest game.AIOtherTankState
 	minDistance := math.MaxFloat64
-	for _, tank := range gameState.Tanks {
-		if tank == myTank || !tank.IsAlive {
-			continue
-		}
-		tankPos := tank.GetPosition()
-		myTankPos := myTank.GetPosition()
+
+	for _, tank := range state.VisibleTanks {
+		tankPos := tank.Position
+		myTankPos := state.MyTank.Position
 		dx := tankPos.X - myTankPos.X
 		dy := tankPos.Y - myTankPos.Y
 		distance := math.Sqrt(dx*dx + dy*dy)
+
 		if distance < minDistance {
 			minDistance = distance
 			nearest = tank
 		}
 	}
-	return nearest
+
+	return nearest, true
 }

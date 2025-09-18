@@ -65,7 +65,7 @@ func (p *Projectile) CheckCollisionWithTank(tank *Tank) bool {
 	tankRadius := 15.0
 	projectileRadius := 2.0
 
-	tankPos := tank.GetPosition()
+	tankPos := tank.Position
 	dx := p.Position.X - tankPos.X
 	dy := p.Position.Y - tankPos.Y
 	distance := math.Sqrt(dx*dx + dy*dy)

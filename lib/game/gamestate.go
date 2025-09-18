@@ -89,10 +89,7 @@ func (gs *GameState) AddTank(tank *Tank) {
 
 func (gs *GameState) AddAI(ai AI, tank *Tank, registryName string) error {
 	controller := NewAIController(ai, tank, registryName)
-	err := controller.Initialize(gs)
-	if err != nil {
-		return err
-	}
+	controller.Initialize()
 	gs.AIControllers = append(gs.AIControllers, controller)
 	return nil
 }
@@ -105,7 +102,7 @@ func (gs *GameState) AddProjectile(projectile *Projectile) {
 // This enforces view range restrictions at the game engine level
 func (gs *GameState) GetVisibleTanks(requestingTank *Tank) []*Tank {
 	var visibleTanks []*Tank
-	viewRange := requestingTank.GetViewRange()
+	viewRange := requestingTank.ViewRange
 
 	for _, tank := range gs.Tanks {
 		// Skip the requesting tank itself and dead tanks
@@ -114,8 +111,8 @@ func (gs *GameState) GetVisibleTanks(requestingTank *Tank) []*Tank {
 		}
 
 		// Calculate distance between tanks
-		tankPos := tank.GetPosition()
-		requestingTankPos := requestingTank.GetPosition()
+		tankPos := tank.Position
+		requestingTankPos := requestingTank.Position
 		dx := tankPos.X - requestingTankPos.X
 		dy := tankPos.Y - requestingTankPos.Y
 		distance := math.Sqrt(dx*dx + dy*dy)
@@ -129,51 +126,6 @@ func (gs *GameState) GetVisibleTanks(requestingTank *Tank) []*Tank {
 	return visibleTanks
 }
 
-// AIGameState provides a restricted view of the game state for AI scripts
-// It prevents direct access to all tanks and enforces view range restrictions
-type AIGameState struct {
-	gameState      *GameState
-	requestingTank *Tank
-}
-
-// NewAIGameState creates a new AIGameState for the given tank
-func NewAIGameState(gameState *GameState, requestingTank *Tank) *AIGameState {
-	return &AIGameState{
-		gameState:      gameState,
-		requestingTank: requestingTank,
-	}
-}
-
-// GetVisibleTanks returns only tanks within the requesting tank's view range
-func (ags *AIGameState) GetVisibleTanks() []*Tank {
-	return ags.gameState.GetVisibleTanks(ags.requestingTank)
-}
-
-// GetProjectiles returns all projectiles (no view range restriction needed)
-func (ags *AIGameState) GetProjectiles() []*Projectile {
-	return ags.gameState.Projectiles
-}
-
-// GetArenaWidth returns the arena width
-func (ags *AIGameState) GetArenaWidth() float64 {
-	return ags.gameState.ArenaWidth
-}
-
-// GetArenaHeight returns the arena height
-func (ags *AIGameState) GetArenaHeight() float64 {
-	return ags.gameState.ArenaHeight
-}
-
-// GetGameTime returns the current game time
-func (ags *AIGameState) GetGameTime() float64 {
-	return ags.gameState.GameTime
-}
-
-// GetGameMap returns the game map
-func (ags *AIGameState) GetGameMap() *GameMap {
-	return ags.gameState.GameMap
-}
-
 func (gs *GameState) FireProjectile(tank *Tank) {
 	if !tank.CanFire() {
 		return
@@ -184,7 +136,7 @@ func (gs *GameState) FireProjectile(tank *Tank) {
 	direction := tank.Rotation
 
 	// Create projectile
-	projectile := NewProjectile(barrelEnd, direction, tank.GetProjectileDamage(), tank)
+	projectile := NewProjectile(barrelEnd, direction, tank.ProjectileDamage, tank)
 	gs.AddProjectile(projectile)
 
 	// Start cooldown
@@ -235,7 +187,7 @@ func (gs *GameState) Update(deltaTime float64) {
 
 					// Create health popup above the shooter tank
 					popup := &HealthPopup{
-						Position:    projectile.OwnerTank.GetPosition(),
+						Position:    projectile.OwnerTank.Position,
 						Text:        "+25 HP",
 						Lifetime:    0,
 						MaxLifetime: 1.0, // 1 second
@@ -284,32 +236,28 @@ func (gs *GameState) Update(deltaTime float64) {
 
 func (gs *GameState) keepTankInBounds(tank *Tank) {
 	tankRadius := 15.0
-	pos := tank.GetPosition()
+	pos := tank.Position
 
 	// Keep within arena bounds
 	if pos.X < tankRadius {
-		pos.X = tankRadius
-		tank.SetPosition(pos)
+		tank.Position.X = tankRadius
 		tank.Velocity.X = 0
 	}
 	if pos.X > gs.ArenaWidth-tankRadius {
-		pos.X = gs.ArenaWidth - tankRadius
-		tank.SetPosition(pos)
+		tank.Position.X = gs.ArenaWidth - tankRadius
 		tank.Velocity.X = 0
 	}
 	if pos.Y < tankRadius {
-		pos.Y = tankRadius
-		tank.SetPosition(pos)
+		tank.Position.Y = tankRadius
 		tank.Velocity.Y = 0
 	}
 	if pos.Y > gs.ArenaHeight-tankRadius {
-		pos.Y = gs.ArenaHeight - tankRadius
-		tank.SetPosition(pos)
+		tank.Position.Y = gs.ArenaHeight - tankRadius
 		tank.Velocity.Y = 0
 	}
 
 	// Check water collision and treat it as a solid surface
-	currentPos := tank.GetPosition()
+	currentPos := tank.Position
 	if gs.GameMap != nil && !gs.GameMap.IsValidTankPosition(currentPos, tankRadius) {
 		// Calculate the previous valid position (before this frame's movement)
 		prevX := currentPos.X - tank.Velocity.X*0.016 // Approximate previous position
@@ -320,7 +268,7 @@ func (gs *GameState) keepTankInBounds(tank *Tank) {
 		if gs.GameMap.IsValidTankPosition(prevPos, tankRadius) &&
 			prevX >= tankRadius && prevX <= gs.ArenaWidth-tankRadius &&
 			prevY >= tankRadius && prevY <= gs.ArenaHeight-tankRadius {
-			tank.SetPosition(prevPos)
+			tank.Position = prevPos
 		}
 
 		// Stop the tank's velocity (like hitting a solid wall)
@@ -356,7 +304,7 @@ func (gs *GameState) IsValidPosition(position common.Vector2, tankRadius float64
 			continue
 		}
 
-		tankPos := tank.GetPosition()
+		tankPos := tank.Position
 		dx := position.X - tankPos.X
 		dy := position.Y - tankPos.Y
 		distance := math.Sqrt(dx*dx + dy*dy)
@@ -402,8 +350,8 @@ func (gs *GameState) handleTankCollisions() {
 			}
 
 			// Calculate distance between tank centers
-			posA := tankA.GetPosition()
-			posB := tankB.GetPosition()
+			posA := tankA.Position
+			posB := tankB.Position
 			dx := posA.X - posB.X
 			dy := posA.Y - posB.Y
 			distance := math.Sqrt(dx*dx + dy*dy)
@@ -426,10 +374,8 @@ func (gs *GameState) handleTankCollisions() {
 
 				// Push tanks apart (half overlap each)
 				pushDistance := overlap * 0.5
-				newPosA := common.Vector2{X: posA.X + dx*pushDistance, Y: posA.Y + dy*pushDistance}
-				newPosB := common.Vector2{X: posB.X - dx*pushDistance, Y: posB.Y - dy*pushDistance}
-				tankA.SetPosition(newPosA)
-				tankB.SetPosition(newPosB)
+				tankA.Position = common.Vector2{X: posA.X + dx*pushDistance, Y: posA.Y + dy*pushDistance}
+				tankB.Position = common.Vector2{X: posB.X - dx*pushDistance, Y: posB.Y - dy*pushDistance}
 
 				// Stop their velocities to prevent bouncing
 				tankA.Velocity.X = 0
