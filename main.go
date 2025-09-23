@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"math/rand/v2"
 	"runtime"
@@ -37,9 +38,9 @@ func spawnTanks(gameState *game.GameState) error {
 
 	// Arena bounds (from game constants)
 	// Reduced width to account for leaderboard strip (200 pixels)
-	arenaWidth := 824.0 // 1024 - 200 (leaderboard width)
-	arenaHeight := 512.0
-	tankRadius := 8.0 // Half of tank size (25x25) - must match collision detection
+	arenaWidth := float64(game.ArenaW)
+	arenaHeight := float64(game.ArenaH)
+	tankRadius := game.TankRadius
 
 	i := 0
 	for name, constructor := range allAIs {
@@ -154,7 +155,11 @@ func spawnTanks(gameState *game.GameState) error {
 func main() {
 	runtime.LockOSThread()
 
-	main := game.NewMain()
+	// Parse command line flags
+	fullscreen := flag.Bool("fullscreen", false, "start the game in fullscreen mode")
+	flag.Parse()
+
+	main := game.NewMain(*fullscreen)
 
 	// Initialize the GameMap in GameState before spawning tanks
 	// This ensures water detection works during spawning

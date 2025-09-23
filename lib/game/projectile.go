@@ -62,7 +62,6 @@ func (p *Projectile) CheckCollisionWithTank(tank *Tank) bool {
 	}
 
 	// Simple circle collision detection
-	tankRadius := 8.0
 	projectileRadius := 2.0
 
 	tankPos := tank.Position
@@ -70,7 +69,7 @@ func (p *Projectile) CheckCollisionWithTank(tank *Tank) bool {
 	dy := p.Position.Y - tankPos.Y
 	distance := math.Sqrt(dx*dx + dy*dy)
 
-	return distance <= (tankRadius + projectileRadius)
+	return distance <= (TankRadius + projectileRadius)
 }
 
 func (p *Projectile) CheckBounds(width, height float64) {

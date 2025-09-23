@@ -21,6 +21,9 @@ const (
 	ArenaW = 600 // windowW - 200 (leaderboard width)
 	ArenaH = 450
 
+	// Half of tank size (25x25) - must match collision detection
+	TankRadius = 12.5
+
 	frameMinSleep = time.Second / 100
 )
 
@@ -37,7 +40,8 @@ type Main struct {
 	Window   *sdl.Window
 	Renderer *sdl.Renderer
 
-	Running bool
+	Running         bool
+	StartFullscreen bool
 
 	Frame      uint64
 	FrameTimer *Timer
@@ -77,10 +81,11 @@ type Main struct {
 	FadeDuration float64 // Total fade duration (1 second)
 }
 
-func NewMain() *Main {
+func NewMain(startFullscreen bool) *Main {
 	return &Main{
-		Running:    true,
-		FrameTimer: NewTimer(),
+		Running:         true,
+		StartFullscreen: startFullscreen,
+		FrameTimer:      NewTimer(),
 
 		InputManager:  NewInputManager(),
 		RenderManager: NewRenderManager(),
@@ -113,6 +118,11 @@ func (m *Main) Run() error {
 	}
 	defer sdl.DestroyRenderer(m.Renderer)
 	defer sdl.DestroyWindow(m.Window)
+
+	// Start in fullscreen mode if requested
+	if m.StartFullscreen {
+		sdl.SetWindowFullscreen(m.Window, true)
+	}
 
 	m.InputManager.AddHandler(NewQuitInputHandler(m.quit))
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeEscape, m.quit))
