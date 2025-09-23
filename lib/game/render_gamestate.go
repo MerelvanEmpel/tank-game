@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unsafe"
 
+	"github.com/jupiterrider/purego-sdl3/img"
 	"github.com/jupiterrider/purego-sdl3/sdl"
 	"tank-game/lib/common"
 )
@@ -24,10 +25,11 @@ type LeaderboardEntry struct {
 }
 
 type GameStateRenderer struct {
-	gameState    *GameState
-	tankTextures *TankTextures
-	heartTexture *sdl.Texture
-	renderer     *sdl.Renderer
+	gameState        *GameState
+	tankTextures     *TankTextures
+	heartTexture     *sdl.Texture
+	explosionTexture *sdl.Texture
+	renderer         *sdl.Renderer
 }
 
 func NewGameStateRenderer(gameState *GameState, tankTextures *TankTextures, renderer *sdl.Renderer) *GameStateRenderer {
@@ -39,6 +41,9 @@ func NewGameStateRenderer(gameState *GameState, tankTextures *TankTextures, rend
 
 	// Load heart texture
 	gsr.loadHeartTexture()
+
+	// Load explosion texture
+	gsr.loadExplosionTexture()
 
 	return gsr
 }
@@ -69,6 +74,22 @@ func (gsr *GameStateRenderer) loadHeartTexture() error {
 
 	// Convert image to RGBA format and upload to texture
 	return gsr.uploadImageToTexture(decodedImg, gsr.heartTexture)
+}
+
+func (gsr *GameStateRenderer) loadExplosionTexture() error {
+	// Use the same SDL3 Image functionality as map PNG loading
+	gsr.explosionTexture = img.LoadTexture(gsr.renderer, "assets/image/explosion.png")
+	if gsr.explosionTexture == nil {
+		return fmt.Errorf("failed to load explosion texture from 'assets/image/explosion.png': %s", sdl.GetError())
+	}
+
+	// Good practice: Ensure color modulation is set to neutral to avoid any tinting.
+	success := sdl.SetTextureColorMod(gsr.explosionTexture, 255, 255, 255)
+	if !success {
+		return fmt.Errorf("failed to set explosion texture color modulation: %s", sdl.GetError())
+	}
+
+	return nil
 }
 
 func (gsr *GameStateRenderer) uploadImageToTexture(img image.Image, texture *sdl.Texture) error {
@@ -741,8 +762,14 @@ func (gsr *GameStateRenderer) Render(renderer *sdl.Renderer) error {
 		}
 	}
 
+	// Render explosions
+	err := gsr.renderExplosions(renderer)
+	if err != nil {
+		return err
+	}
+
 	// Render health popups
-	err := gsr.renderHealthPopups(renderer)
+	err = gsr.renderHealthPopups(renderer)
 	if err != nil {
 		return err
 	}
@@ -1019,10 +1046,59 @@ func (gsr *GameStateRenderer) renderHealthPopups(renderer *sdl.Renderer) error {
 	return nil
 }
 
+func (gsr *GameStateRenderer) renderExplosions(renderer *sdl.Renderer) error {
+	if gsr.explosionTexture == nil {
+		return nil // Skip if explosion texture failed to load
+	}
+
+	for _, explosion := range gsr.gameState.Explosions {
+		if !explosion.IsActive {
+			continue
+		}
+
+		// Transform explosion position to screen coordinates
+		screenX, screenY := gsr.gameState.GameToScreen(explosion.Position.X, explosion.Position.Y)
+
+		// Get the source rectangle for the current frame
+		srcX, srcY, srcWidth, srcHeight := explosion.GetFrameRect()
+		srcRect := &sdl.FRect{
+			X: float32(srcX),
+			Y: float32(srcY),
+			W: float32(srcWidth),
+			H: float32(srcHeight),
+		}
+
+		// Calculate destination size (scale to match tank size approximately)
+		explosionSize := 50.0 // Base size in game units
+		scaledWidth := float32(explosionSize * gsr.gameState.ScaleX)
+		scaledHeight := float32(explosionSize * gsr.gameState.ScaleY)
+
+		// Calculate destination rectangle centered on explosion position
+		dstRect := &sdl.FRect{
+			X: float32(screenX) - scaledWidth/2,
+			Y: float32(screenY) - scaledHeight/2,
+			W: scaledWidth,
+			H: scaledHeight,
+		}
+
+		// Render the explosion frame
+		success := sdl.RenderTexture(renderer, gsr.explosionTexture, srcRect, dstRect)
+		if !success {
+			return fmt.Errorf("failed to render explosion: %s", sdl.GetError())
+		}
+	}
+
+	return nil
+}
+
 func (gsr *GameStateRenderer) Cleanup() {
 	if gsr.heartTexture != nil {
 		sdl.DestroyTexture(gsr.heartTexture)
 		gsr.heartTexture = nil
+	}
+	if gsr.explosionTexture != nil {
+		sdl.DestroyTexture(gsr.explosionTexture)
+		gsr.explosionTexture = nil
 	}
 }
 

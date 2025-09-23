@@ -20,6 +20,7 @@ type GameState struct {
 	Projectiles   []*Projectile
 	AIControllers []*AIController
 	HealthPopups  []*HealthPopup
+	Explosions    []*Explosion
 
 	// Arena bounds (logical game world dimensions)
 	ArenaWidth  float64
@@ -61,6 +62,7 @@ func NewGameState(arenaWidth, arenaHeight float64) *GameState {
 		Projectiles:        make([]*Projectile, 0),
 		AIControllers:      make([]*AIController, 0),
 		HealthPopups:       make([]*HealthPopup, 0),
+		Explosions:         make([]*Explosion, 0),
 		ArenaWidth:         arenaWidth,
 		ArenaHeight:        arenaHeight,
 		WindowWidth:        arenaWidth, // Initialize with arena dimensions
@@ -165,6 +167,10 @@ func (gs *GameState) AddProjectile(projectile *Projectile) {
 	gs.Projectiles = append(gs.Projectiles, projectile)
 }
 
+func (gs *GameState) AddExplosion(explosion *Explosion) {
+	gs.Explosions = append(gs.Explosions, explosion)
+}
+
 // GetVisibleTanks returns only the tanks that are within the view range of the requesting tank
 // This enforces view range restrictions at the game engine level
 func (gs *GameState) GetVisibleTanks(requestingTank *Tank) []*Tank {
@@ -250,6 +256,10 @@ func (gs *GameState) Update(deltaTime float64) {
 
 				// If tank died from this damage, assign placement
 				if wasAlive && !tank.IsAlive {
+					// Create explosion at tank position
+					explosion := NewExplosion(tank.Position, 0.15) // 0.15 seconds per frame (configurable speed)
+					gs.AddExplosion(explosion)
+
 					// Find the AIController for this tank and assign placement
 					for _, controller := range gs.AIControllers {
 						if controller.Tank == tank && controller.Placement == 0 {
@@ -297,6 +307,17 @@ func (gs *GameState) Update(deltaTime float64) {
 		// Remove expired popups
 		if popup.Lifetime >= popup.MaxLifetime {
 			gs.HealthPopups = append(gs.HealthPopups[:i], gs.HealthPopups[i+1:]...)
+		}
+	}
+
+	// Update explosions
+	for i := len(gs.Explosions) - 1; i >= 0; i-- {
+		explosion := gs.Explosions[i]
+		explosion.Update(deltaTime)
+
+		// Remove inactive explosions
+		if !explosion.IsActive {
+			gs.Explosions = append(gs.Explosions[:i], gs.Explosions[i+1:]...)
 		}
 	}
 
