@@ -145,7 +145,7 @@ func formatPlacement(placement int) string {
 
 // Simple bitmap font rendering using SDL rectangles
 // Each character is represented as a 5x7 pixel grid
-var bitmapFont = map[rune][][]bool{
+var BitmapFont = map[rune][][]bool{
 	'A': {
 		{false, true, true, true, false},
 		{true, false, false, false, true},
@@ -501,7 +501,7 @@ func (gsr *GameStateRenderer) renderBitmapTextScaled(renderer *sdl.Renderer, tex
 
 	currentX := x
 	for _, char := range strings.ToUpper(text) {
-		pattern, exists := bitmapFont[char]
+		pattern, exists := BitmapFont[char]
 		if !exists {
 			// Skip unknown characters
 			currentX += float32(6.0 * scaleX) // Move forward for spacing
@@ -552,8 +552,27 @@ func (gsr *GameStateRenderer) getLeaderboardData() []LeaderboardEntry {
 		entries = append(entries, entry)
 	}
 
-	// Sort entries alphabetically by name (maintain initial alphabetical order regardless of alive/dead status)
+	// Sort entries by placement (alive tanks first, then by placement for dead tanks)
 	sort.Slice(entries, func(i, j int) bool {
+		// Alive tanks come first
+		if entries[i].IsAlive && !entries[j].IsAlive {
+			return true
+		}
+		if !entries[i].IsAlive && entries[j].IsAlive {
+			return false
+		}
+
+		// If both are alive, sort alphabetically
+		if entries[i].IsAlive && entries[j].IsAlive {
+			return entries[i].Name < entries[j].Name
+		}
+
+		// If both are dead, sort by placement (lower placement number = better rank)
+		if entries[i].Placement != entries[j].Placement {
+			return entries[i].Placement < entries[j].Placement
+		}
+
+		// If same placement (shouldn't happen), sort alphabetically
 		return entries[i].Name < entries[j].Name
 	})
 

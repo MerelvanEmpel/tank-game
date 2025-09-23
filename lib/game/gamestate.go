@@ -6,7 +6,7 @@ import (
 )
 
 // TankRadius defines the collision radius for tanks (half of tank size)
-const TankRadius = 10.0
+const TankRadius = 8.0
 
 type HealthPopup struct {
 	Position    common.Vector2
@@ -47,6 +47,9 @@ type GameState struct {
 
 	// Callback for playing hit sound
 	HitSoundCallback func()
+
+	// Callback for win condition
+	WinCallback func(*Tank)
 
 	// Placement tracking for leaderboard
 	NextPlacement int // Next placement to assign (starts at total AI count, decreases as AIs die)
@@ -252,12 +255,12 @@ func (gs *GameState) Update(deltaTime float64) {
 
 					// If projectile has an owner, give health back
 					if projectile.OwnerTank != nil && projectile.OwnerTank.IsAlive {
-						projectile.OwnerTank.AddHealth(25)
+						projectile.OwnerTank.AddHealth(35)
 
 						// Create health popup above the shooter tank
 						popup := &HealthPopup{
 							Position:    projectile.OwnerTank.Position,
-							Text:        "+25 HP",
+							Text:        "+35 HP",
 							Lifetime:    0,
 							MaxLifetime: 1.0, // 1 second
 						}
@@ -292,15 +295,13 @@ func (gs *GameState) Update(deltaTime float64) {
 	}
 
 	// Check win condition
-	aliveTanks := 0
-	for _, tank := range gs.Tanks {
-		if tank.IsAlive {
-			aliveTanks++
-		}
-	}
+	aliveTanks := gs.GetAliveTanks()
 
-	if aliveTanks <= 1 {
-		// Game over - could trigger end game logic
+	if len(aliveTanks) == 1 {
+		// One tank remaining - trigger win condition
+		if gs.WinCallback != nil {
+			gs.WinCallback(aliveTanks[0])
+		}
 	}
 }
 
@@ -388,14 +389,6 @@ func (gs *GameState) IsValidPosition(position common.Vector2, tankRadius float64
 	// Check water collision if map is available
 	if gs.GameMap != nil && !gs.GameMap.IsValidTankPosition(position, tankRadius) {
 		return false
-	}
-
-	// Check collision with objects if map is available
-	if gs.GameMap != nil {
-		objectManager := gs.GameMap.GetObjectManager()
-		if objectManager != nil && objectManager.CheckCollision(position, tankRadius) {
-			return false
-		}
 	}
 
 	// Check collision with existing tanks

@@ -3,24 +3,25 @@ package game
 import (
 	"fmt"
 	"github.com/jupiterrider/purego-sdl3/img"
-	"image"
+	"github.com/jupiterrider/purego-sdl3/sdl"
 	"image/color"
 	_ "image/png"
 	"math"
+	"math/rand"
 	"tank-game/lib/common"
-	"unsafe"
-
-	"github.com/jupiterrider/purego-sdl3/sdl"
+	"time"
 )
 
 const (
-	TileSize  = 16
-	TileGrass = 0
-	TileWater = 1
+	TileSize        = 16
+	TileGrass       = 0
+	TileWater       = 1
+	GrassSheetSize  = 64 // 64x64 grass sheet
+	GrassTileSize   = 16 // Each tile is 16x16
+	GrassSheetTiles = 4  // 4x4 grid of tiles in the sheet
 )
 
 type GameMap struct {
-	image   image.Image
 	texture *sdl.Texture
 	width   int
 	height  int
@@ -32,8 +33,8 @@ type GameMap struct {
 	grassTexture *sdl.Texture
 	waterTexture *sdl.Texture
 
-	// Object system
-	objectManager *ObjectManager
+	// Grass sheet system - stores which tile from the 4x4 grid to use for each position
+	grassTileGrid [][]int // 2D grid storing tile indices (0-15) from grass sheet
 
 	// Water color detection (kept for compatibility)
 	waterColor     color.RGBA
@@ -46,28 +47,34 @@ func NewGameMap() *GameMap {
 		colorTolerance: 20,                                             // Allow variation in water color
 		width:          1052,                                           // Fixed map width
 		height:         512,                                            // Fixed map height
-		objectManager:  NewObjectManager(),                             // Initialize object manager
 	}
 }
 
 func (gm *GameMap) Load(renderer *sdl.Renderer, mapPath string) error {
+	// Initialize random seed
+	rand.Seed(time.Now().UnixNano())
+
 	// Calculate grid dimensions
 	gm.gridWidth = (gm.width + TileSize - 1) / TileSize   // Ceiling division
 	gm.gridHeight = (gm.height + TileSize - 1) / TileSize // Ceiling division
 
 	// Initialize tile grid with grass tiles
 	gm.tileGrid = make([][]int, gm.gridHeight)
+	gm.grassTileGrid = make([][]int, gm.gridHeight)
 	for i := range gm.tileGrid {
 		gm.tileGrid[i] = make([]int, gm.gridWidth)
+		gm.grassTileGrid[i] = make([]int, gm.gridWidth)
 		for j := range gm.tileGrid[i] {
 			gm.tileGrid[i][j] = TileGrass
+			// Randomly select a tile from the 4x4 grass sheet (0-15)
+			gm.grassTileGrid[i][j] = rand.Intn(GrassSheetTiles * GrassSheetTiles)
 		}
 	}
 
-	// Load grass texture
-	err := gm.loadTileTexture(renderer, "assets/image/grass.png", &gm.grassTexture)
+	// Load grass sheet texture
+	err := gm.loadTileTexture(renderer, "assets/image/grass_sheet.png", &gm.grassTexture)
 	if err != nil {
-		return fmt.Errorf("failed to load grass texture: %w", err)
+		return fmt.Errorf("failed to load grass sheet texture: %w", err)
 	}
 
 	// Load water texture
@@ -78,12 +85,6 @@ func (gm *GameMap) Load(renderer *sdl.Renderer, mapPath string) error {
 
 	// Set water tiles based on existing water areas
 	gm.setWaterTiles()
-
-	// Load object sprite sheet
-	err = gm.objectManager.Load(renderer, "assets/image/sprite_sheet.png")
-	if err != nil {
-		return fmt.Errorf("failed to load object sprite sheet: %w", err)
-	}
 
 	return nil
 }
@@ -101,38 +102,6 @@ func (gm *GameMap) loadTileTexture(renderer *sdl.Renderer, path string, texture 
 	success := sdl.SetTextureColorMod(*texture, 255, 255, 255)
 	if !success {
 		return fmt.Errorf("failed to set texture color modulation: %s", sdl.GetError())
-	}
-
-	return nil
-}
-
-func (gm *GameMap) uploadImageToTexture(img image.Image, texture *sdl.Texture) error {
-	bounds := img.Bounds()
-	width := bounds.Dx()
-	height := bounds.Dy()
-
-	// Create pixel buffer
-	pixels := make([]uint32, width*height)
-
-	// Convert image to RGBA8888 format
-	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
-			r, g, b, a := img.At(x, y).RGBA()
-			// Convert from 16-bit to 8-bit
-			r8 := uint8(r >> 8)
-			g8 := uint8(g >> 8)
-			b8 := uint8(b >> 8)
-			a8 := uint8(a >> 8)
-
-			// Pack into RGBA format for SDL3 RGBA8888
-			pixels[y*width+x] = uint32(r8) | (uint32(g8) << 8) | (uint32(b8) << 16) | (uint32(a8) << 24)
-		}
-	}
-
-	// Update texture with pixel data
-	success := sdl.UpdateTexture(texture, nil, unsafe.Pointer(&pixels[0]), int32(width*4))
-	if !success {
-		return fmt.Errorf("failed to update texture: %s", sdl.GetError())
 	}
 
 	return nil
@@ -207,11 +176,6 @@ func (gm *GameMap) IsValidTankPosition(position common.Vector2, tankRadius float
 		return false
 	}
 
-	// Check collision with objects
-	if gm.objectManager != nil && gm.objectManager.CheckCollision(position, tankRadius) {
-		return false
-	}
-
 	return true
 }
 
@@ -242,21 +206,51 @@ func (gm *GameMap) RenderScaled(renderer *sdl.Renderer, scaleX, scaleY, windowWi
 				continue
 			}
 
-			// Choose texture based on tile type (use existing grid if within bounds, otherwise default to grass)
+			// Choose texture and source rectangle based on tile type
 			var texture *sdl.Texture
+			var srcRect *sdl.FRect
+
 			if y < gm.gridHeight && x < gm.gridWidth {
 				// Use existing tile data
 				switch gm.tileGrid[y][x] {
 				case TileGrass:
 					texture = gm.grassTexture
+					// Calculate source rectangle for the random grass tile
+					tileIndex := gm.grassTileGrid[y][x]
+					tileX := tileIndex % GrassSheetTiles
+					tileY := tileIndex / GrassSheetTiles
+					srcRect = &sdl.FRect{
+						X: float32(tileX * GrassTileSize),
+						Y: float32(tileY * GrassTileSize),
+						W: float32(GrassTileSize),
+						H: float32(GrassTileSize),
+					}
 				case TileWater:
 					texture = gm.waterTexture
+					srcRect = nil // Use entire water texture
 				default:
-					texture = gm.grassTexture // Default to grass
+					texture = gm.grassTexture
+					// Default to first grass tile (0,0)
+					srcRect = &sdl.FRect{
+						X: 0,
+						Y: 0,
+						W: float32(GrassTileSize),
+						H: float32(GrassTileSize),
+					}
 				}
 			} else {
-				// Outside the original map bounds, fill with grass
+				// Outside the original map bounds, fill with random grass
 				texture = gm.grassTexture
+				// Generate a random tile for areas outside the original map
+				randomTileIndex := rand.Intn(GrassSheetTiles * GrassSheetTiles)
+				tileX := randomTileIndex % GrassSheetTiles
+				tileY := randomTileIndex / GrassSheetTiles
+				srcRect = &sdl.FRect{
+					X: float32(tileX * GrassTileSize),
+					Y: float32(tileY * GrassTileSize),
+					W: float32(GrassTileSize),
+					H: float32(GrassTileSize),
+				}
 			}
 
 			if texture == nil {
@@ -274,18 +268,12 @@ func (gm *GameMap) RenderScaled(renderer *sdl.Renderer, scaleX, scaleY, windowWi
 				H: scaledTileSize,
 			}
 
-			// Render the tile
-			success := sdl.RenderTexture(renderer, texture, nil, dstRect)
+			// Render the tile with appropriate source rectangle
+			success := sdl.RenderTexture(renderer, texture, srcRect, dstRect)
 			if !success {
 				return fmt.Errorf("failed to render tile at (%d, %d): %s", x, y, sdl.GetError())
 			}
 		}
-	}
-
-	// Render objects on top of tiles
-	err := gm.objectManager.Render(renderer, scaleX, scaleY)
-	if err != nil {
-		return fmt.Errorf("failed to render objects: %w", err)
 	}
 
 	return nil
@@ -304,9 +292,6 @@ func (gm *GameMap) Cleanup() {
 		sdl.DestroyTexture(gm.waterTexture)
 		gm.waterTexture = nil
 	}
-	if gm.objectManager != nil {
-		gm.objectManager.Cleanup()
-	}
 }
 
 func (gm *GameMap) GetWidth() int {
@@ -315,32 +300,4 @@ func (gm *GameMap) GetWidth() int {
 
 func (gm *GameMap) GetHeight() int {
 	return gm.height
-}
-
-// PlaceObject places an object at the specified position on the map
-func (gm *GameMap) PlaceObject(objectID int, position common.Vector2) error {
-	if gm.objectManager == nil {
-		return fmt.Errorf("object manager not initialized")
-	}
-	return gm.objectManager.PlaceObject(objectID, position)
-}
-
-// RemoveObject removes an object at the specified position
-func (gm *GameMap) RemoveObject(position common.Vector2) bool {
-	if gm.objectManager == nil {
-		return false
-	}
-	return gm.objectManager.RemoveObject(position)
-}
-
-// GetObjectManager returns the object manager for advanced operations
-func (gm *GameMap) GetObjectManager() *ObjectManager {
-	return gm.objectManager
-}
-
-// ClearAllObjects removes all placed objects from the map
-func (gm *GameMap) ClearAllObjects() {
-	if gm.objectManager != nil {
-		gm.objectManager.ClearAllObjects()
-	}
 }
