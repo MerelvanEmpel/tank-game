@@ -854,7 +854,7 @@ func (gsr *GameStateRenderer) renderTankFallback(renderer *sdl.Renderer, tank *T
 	// Tank barrel (single line showing tank direction and barrel)
 	// Adjust rotation so bottom faces forward (same as texture rendering)
 	adjustedRotation := tank.Rotation + math.Pi/2
-	baseBarrelLength := 20.0
+	baseBarrelLength := -5.0
 	scaledBarrelLength := float32(baseBarrelLength * gsr.gameState.ScaleX)
 	barrelEndX := float32(screenX) + float32(math.Cos(adjustedRotation))*scaledBarrelLength
 	barrelEndY := float32(screenY) + float32(math.Sin(adjustedRotation))*scaledBarrelLength

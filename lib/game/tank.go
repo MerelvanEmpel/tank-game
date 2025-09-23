@@ -172,7 +172,7 @@ func (t *Tank) AddHealth(amount int) {
 }
 
 func (t *Tank) GetBarrelEnd() common.Vector2 {
-	barrelLength := 25.0
+	barrelLength := 5.0
 	return common.Vector2{
 		X: t.Position.X + math.Cos(t.Rotation)*barrelLength,
 		Y: t.Position.Y + math.Sin(t.Rotation)*barrelLength,
