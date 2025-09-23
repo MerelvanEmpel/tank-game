@@ -120,9 +120,13 @@ func (m *Main) Run() error {
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeMinus, m.toggleHitSound))
 	m.InputManager.AddHandler(NewWindowResizeInputHandler(m.onWindowResize))
 
-	// Add debug mode and game reset keybind handlers
+	// Debug mode and game reset keybind handlers
 	m.InputManager.AddHandler(NewDebugModeKeybindHandler(m))
 	m.InputManager.AddHandler(NewGameResetKeybindHandler(m))
+
+	// Pause and time acceleration handlers
+	m.InputManager.AddHandler(NewPauseInputHandler(sdl.KeycodeSpace, m.GameState))
+	m.InputManager.AddHandler(NewTimeAccelerationInputHandler(sdl.KeycodeRight, m.GameState))
 
 	// Load the game map
 	err := m.GameMap.Load(m.Renderer, "assets/image/map.png")

@@ -785,6 +785,26 @@ func (gsr *GameStateRenderer) Render(renderer *sdl.Renderer) error {
 		gsr.renderBitmapText(renderer, "DEBUG MODE", 10, 10, 255, 255, 255, 255)
 	}
 
+	// Render pause text if game is paused
+	if gsr.gameState.IsPaused {
+		// Calculate center position for "PAUSED" text with proper scaling
+		// Each character is 6 pixels wide (5 + 1 space), "PAUSED" has 6 characters
+		// Character height is 8 pixels
+		baseTextWidth := 6 * 6.0 // 6 characters * 6 pixels per character
+		baseTextHeight := 8.0    // 8 pixels height
+
+		// Apply scaling factors
+		scaledTextWidth := float32(baseTextWidth * gsr.gameState.ScaleX)
+		scaledTextHeight := float32(baseTextHeight * gsr.gameState.ScaleY)
+
+		// Calculate center position using actual window dimensions
+		centerX := float32(gsr.gameState.ActualWindowWidth)/2 - scaledTextWidth/2
+		centerY := float32(gsr.gameState.ActualWindowHeight)/2 - scaledTextHeight/2
+
+		// Use scaled text rendering
+		gsr.renderBitmapTextScaled(renderer, "PAUSED", centerX, centerY, 255, 255, 255, 255, gsr.gameState.ScaleX, gsr.gameState.ScaleY)
+	}
+
 	return nil
 }
 

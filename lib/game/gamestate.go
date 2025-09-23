@@ -42,6 +42,8 @@ type GameState struct {
 	GameTime  float64
 	IsRunning bool
 	DebugMode bool
+	IsPaused  bool
+	TimeScale float64
 
 	// Map reference for collision detection
 	GameMap *GameMap
@@ -73,6 +75,8 @@ func NewGameState(arenaWidth, arenaHeight float64) *GameState {
 		ScaleY:             1.0,
 		GameTime:           0,
 		IsRunning:          true,
+		IsPaused:           false,
+		TimeScale:          1.0,
 		GameMap:            nil, // Will be set by main
 	}
 }
@@ -217,20 +221,22 @@ func (gs *GameState) FireProjectile(tank *Tank) {
 }
 
 func (gs *GameState) Update(deltaTime float64) {
-	if !gs.IsRunning {
+	if !gs.IsRunning || gs.IsPaused {
 		return
 	}
 
-	gs.GameTime += deltaTime
+	// Apply time scaling
+	scaledDeltaTime := deltaTime * gs.TimeScale
+	gs.GameTime += scaledDeltaTime
 
 	// Update AI controllers
 	for _, controller := range gs.AIControllers {
-		controller.Update(gs, deltaTime)
+		controller.Update(gs, scaledDeltaTime)
 	}
 
 	// Update tanks
 	for _, tank := range gs.Tanks {
-		tank.Update(deltaTime)
+		tank.Update(scaledDeltaTime)
 
 		// Keep tanks in bounds
 		gs.keepTankInBounds(tank)
@@ -242,7 +248,7 @@ func (gs *GameState) Update(deltaTime float64) {
 	// Update projectiles
 	for i := len(gs.Projectiles) - 1; i >= 0; i-- {
 		projectile := gs.Projectiles[i]
-		projectile.Update(deltaTime)
+		projectile.Update(scaledDeltaTime)
 
 		// Check bounds
 		projectile.CheckBounds(gs.ArenaWidth, gs.ArenaHeight)
@@ -302,7 +308,7 @@ func (gs *GameState) Update(deltaTime float64) {
 	// Update health popups
 	for i := len(gs.HealthPopups) - 1; i >= 0; i-- {
 		popup := gs.HealthPopups[i]
-		popup.Lifetime += deltaTime
+		popup.Lifetime += scaledDeltaTime
 
 		// Remove expired popups
 		if popup.Lifetime >= popup.MaxLifetime {
@@ -313,7 +319,7 @@ func (gs *GameState) Update(deltaTime float64) {
 	// Update explosions
 	for i := len(gs.Explosions) - 1; i >= 0; i-- {
 		explosion := gs.Explosions[i]
-		explosion.Update(deltaTime)
+		explosion.Update(scaledDeltaTime)
 
 		// Remove inactive explosions
 		if !explosion.IsActive {
@@ -455,6 +461,16 @@ func (gs *GameState) IsTankValid(tank *Tank) bool {
 		}
 	}
 	return false
+}
+
+// TogglePause toggles the pause state of the game
+func (gs *GameState) TogglePause() {
+	gs.IsPaused = !gs.IsPaused
+}
+
+// SetTimeScale sets the time scale for the game
+func (gs *GameState) SetTimeScale(scale float64) {
+	gs.TimeScale = scale
 }
 
 func (gs *GameState) handleTankCollisions() {
