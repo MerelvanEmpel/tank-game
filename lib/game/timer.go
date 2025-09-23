@@ -19,5 +19,5 @@ func (t *Timer) Reset() {
 }
 
 func (t *Timer) Duration() time.Duration {
-	return time.Now().Sub(t.start)
+	return time.Since(t.start)
 }

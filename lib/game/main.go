@@ -2,8 +2,6 @@ package game
 
 import (
 	"fmt"
-	"image"
-	"image/color"
 	_ "image/png"
 	"time"
 	"unsafe"
@@ -21,22 +19,13 @@ const (
 	arenaH = 512
 
 	frameMinSleep = time.Second / 100
-
-	debug = true
 )
 
 // Game states
 type GameModeState int
 
 const (
-	GameModeIntro GameModeState = iota
-	GameModeMenu
-	GameModeGame
-)
-
-const (
-	introBlackScreenDuration = 2.0 // seconds
-	introImageDuration       = 2.0 // seconds
+	GameModeGame GameModeState = iota
 )
 
 type Main struct {
@@ -169,37 +158,6 @@ func (m *Main) Run() error {
 	return err
 }
 
-func (m *Main) uploadRawImageToTexture(img image.Image, texture *sdl.Texture) error {
-	bounds := img.Bounds()
-	width := bounds.Dx()
-	height := bounds.Dy()
-
-	// Create raw RGBA pixel data
-	pixels := make([]uint8, width*height*4)
-
-	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
-			// Get the original color without any conversion
-			c := img.At(x, y)
-			r, g, b, a := c.RGBA()
-
-			idx := (y*width + x) * 4
-			pixels[idx] = uint8(b >> 8)   // Blue
-			pixels[idx+1] = uint8(g >> 8) // Green
-			pixels[idx+2] = uint8(r >> 8) // Red
-			pixels[idx+3] = uint8(a >> 8) // Alpha
-		}
-	}
-
-	// Upload pixels to texture
-	success := sdl.UpdateTexture(texture, nil, unsafe.Pointer(&pixels[0]), int32(width*4))
-	if !success {
-		return fmt.Errorf("failed to update texture: %s", sdl.GetError())
-	}
-
-	return nil
-}
-
 func (m *Main) loadHitSound() error {
 	var audioBuf *uint8
 	var audioLen uint32
@@ -264,65 +222,6 @@ func (m *Main) playSoundtrack() {
 		// Resume the audio device to start playback
 		sdlResumeAudioDevice(m.SoundtrackAudioDev)
 	}
-}
-
-func (m *Main) uploadImageToTexture(img image.Image, texture *sdl.Texture) error {
-	bounds := img.Bounds()
-	width := bounds.Dx()
-	height := bounds.Dy()
-
-	// Create RGBA pixel data
-	pixels := make([]uint8, width*height*4)
-
-	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
-			c := color.RGBAModel.Convert(img.At(x, y)).(color.RGBA)
-			idx := (y*width + x) * 4
-			pixels[idx] = c.B   // Blue
-			pixels[idx+1] = c.G // Green
-			pixels[idx+2] = c.R // Red
-			pixels[idx+3] = c.A // Alpha
-		}
-	}
-
-	// Upload pixels to texture
-	success := sdl.UpdateTexture(texture, nil, unsafe.Pointer(&pixels[0]), int32(width*4))
-	if !success {
-		return fmt.Errorf("failed to update texture: %s", sdl.GetError())
-	}
-
-	return nil
-}
-
-func (m *Main) uploadFixedImageToTexture(img image.Image, texture *sdl.Texture) error {
-	bounds := img.Bounds()
-	width := bounds.Dx()
-	height := bounds.Dy()
-
-	// Create ARGB pixel data (note: ARGB format for SDL)
-	pixels := make([]uint8, width*height*4)
-
-	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
-			// Get color as RGBA
-			c := color.RGBAModel.Convert(img.At(x, y)).(color.RGBA)
-
-			idx := (y*width + x) * 4
-			// BGRA format for SDL3 RGBA8888 (little-endian)
-			pixels[idx] = c.B   // Blue
-			pixels[idx+1] = c.G // Green
-			pixels[idx+2] = c.R // Red
-			pixels[idx+3] = c.A // Alpha
-		}
-	}
-
-	// Upload pixels to texture
-	success := sdl.UpdateTexture(texture, nil, unsafe.Pointer(&pixels[0]), int32(width*4))
-	if !success {
-		return fmt.Errorf("failed to update texture: %s", sdl.GetError())
-	}
-
-	return nil
 }
 
 func (m *Main) mainLoop() error {

@@ -3,14 +3,11 @@ package game
 import (
 	"fmt"
 	"github.com/jupiterrider/purego-sdl3/img"
-	"image"
+	"github.com/jupiterrider/purego-sdl3/sdl"
 	"image/color"
 	_ "image/png"
 	"math"
 	"tank-game/lib/common"
-	"unsafe"
-
-	"github.com/jupiterrider/purego-sdl3/sdl"
 )
 
 const (
@@ -20,7 +17,6 @@ const (
 )
 
 type GameMap struct {
-	image   image.Image
 	texture *sdl.Texture
 	width   int
 	height  int
@@ -91,38 +87,6 @@ func (gm *GameMap) loadTileTexture(renderer *sdl.Renderer, path string, texture 
 	success := sdl.SetTextureColorMod(*texture, 255, 255, 255)
 	if !success {
 		return fmt.Errorf("failed to set texture color modulation: %s", sdl.GetError())
-	}
-
-	return nil
-}
-
-func (gm *GameMap) uploadImageToTexture(img image.Image, texture *sdl.Texture) error {
-	bounds := img.Bounds()
-	width := bounds.Dx()
-	height := bounds.Dy()
-
-	// Create pixel buffer
-	pixels := make([]uint32, width*height)
-
-	// Convert image to RGBA8888 format
-	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
-			r, g, b, a := img.At(x, y).RGBA()
-			// Convert from 16-bit to 8-bit
-			r8 := uint8(r >> 8)
-			g8 := uint8(g >> 8)
-			b8 := uint8(b >> 8)
-			a8 := uint8(a >> 8)
-
-			// Pack into RGBA format for SDL3 RGBA8888
-			pixels[y*width+x] = uint32(r8) | (uint32(g8) << 8) | (uint32(b8) << 16) | (uint32(a8) << 24)
-		}
-	}
-
-	// Update texture with pixel data
-	success := sdl.UpdateTexture(texture, nil, unsafe.Pointer(&pixels[0]), int32(width*4))
-	if !success {
-		return fmt.Errorf("failed to update texture: %s", sdl.GetError())
 	}
 
 	return nil

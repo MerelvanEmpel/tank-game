@@ -252,12 +252,12 @@ func (gs *GameState) Update(deltaTime float64) {
 
 					// If projectile has an owner, give health back
 					if projectile.OwnerTank != nil && projectile.OwnerTank.IsAlive {
-						projectile.OwnerTank.AddHealth(25)
+						projectile.OwnerTank.AddHealth(35)
 
 						// Create health popup above the shooter tank
 						popup := &HealthPopup{
 							Position:    projectile.OwnerTank.Position,
-							Text:        "+25 HP",
+							Text:        "+35 HP",
 							Lifetime:    0,
 							MaxLifetime: 1.0, // 1 second
 						}
