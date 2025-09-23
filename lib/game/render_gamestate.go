@@ -145,7 +145,7 @@ func formatPlacement(placement int) string {
 
 // Simple bitmap font rendering using SDL rectangles
 // Each character is represented as a 5x7 pixel grid
-var bitmapFont = map[rune][][]bool{
+var BitmapFont = map[rune][][]bool{
 	'A': {
 		{false, true, true, true, false},
 		{true, false, false, false, true},
@@ -501,7 +501,7 @@ func (gsr *GameStateRenderer) renderBitmapTextScaled(renderer *sdl.Renderer, tex
 
 	currentX := x
 	for _, char := range strings.ToUpper(text) {
-		pattern, exists := bitmapFont[char]
+		pattern, exists := BitmapFont[char]
 		if !exists {
 			// Skip unknown characters
 			currentX += float32(6.0 * scaleX) // Move forward for spacing

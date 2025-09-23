@@ -3,6 +3,8 @@ package game
 import (
 	"fmt"
 	_ "image/png"
+	"math"
+	"strings"
 	"time"
 	"unsafe"
 
@@ -26,6 +28,7 @@ type GameModeState int
 
 const (
 	GameModeGame GameModeState = iota
+	GameModeWin
 )
 
 type Main struct {
@@ -63,6 +66,9 @@ type Main struct {
 
 	// Tank spawning callback
 	SpawnTanksCallback func(*GameState) error
+
+	// Win state
+	WinningTank *Tank
 }
 
 func NewMain() *Main {
@@ -128,6 +134,9 @@ func (m *Main) Run() error {
 
 	// Set the hit sound callback
 	m.GameState.HitSoundCallback = m.playHitSound
+
+	// Set the win condition callback
+	m.GameState.WinCallback = m.onWinCondition
 
 	//if debug {
 	// m.RenderManager.AddRenderer(NewFPSRenderer(m.Font, common.NewColorWhite()))
@@ -243,6 +252,8 @@ func (m *Main) mainLoop() error {
 		switch m.GameMode {
 		case GameModeGame:
 			m.GameState.Update(deltaSeconds)
+		case GameModeWin:
+			// Win screen doesn't need updates, just handle input
 		}
 
 		m.clear()
@@ -253,6 +264,11 @@ func (m *Main) mainLoop() error {
 			err = m.RenderManager.Render(m.Renderer)
 			if err != nil {
 				return fmt.Errorf("error while rendering game: %w", err)
+			}
+		case GameModeWin:
+			err = m.renderWinScreen()
+			if err != nil {
+				return fmt.Errorf("error while rendering win screen: %w", err)
 			}
 		}
 
@@ -293,6 +309,145 @@ func (m *Main) flip() error {
 	return nil
 }
 
+func (m *Main) onWinCondition(winningTank *Tank) {
+	// Store the winning tank and transition to win mode
+	m.WinningTank = winningTank
+	m.GameMode = GameModeWin
+}
+
+func (m *Main) renderWinScreen() error {
+	if m.WinningTank == nil {
+		return nil
+	}
+
+	// Render gray overlay
+	sdl.SetRenderDrawBlendMode(m.Renderer, sdl.BlendModeBlend)
+	sdl.SetRenderDrawColor(m.Renderer, 128, 128, 128, 200)
+	rect := sdl.FRect{X: 0, Y: 0, W: float32(m.GameState.ActualWindowWidth), H: float32(m.GameState.ActualWindowHeight)}
+	sdl.RenderFillRect(m.Renderer, &rect)
+
+	// Find the AIController for the winning tank to get its name
+	var winnerName string = "WINNER"
+	for _, aiController := range m.GameState.AIControllers {
+		if aiController.Tank == m.WinningTank {
+			winnerName = m.formatAIName(aiController.RegistryName)
+			break
+		}
+	}
+
+	// Calculate center position
+	centerX := float32(m.GameState.ActualWindowWidth / 2)
+	centerY := float32(m.GameState.ActualWindowHeight / 2)
+
+	// Render winning tank at center
+	err := m.renderWinningTank(centerX, centerY)
+	if err != nil {
+		return err
+	}
+
+	// Render winner name above the tank
+	nameScale := 3.0
+	textWidth := float32(len(winnerName) * 6 * int(nameScale))
+	textX := centerX - textWidth/2
+	textY := centerY - 80
+	m.renderBitmapTextScaled(winnerName, textX, textY, 255, 255, 255, 255, nameScale, nameScale)
+
+	return nil
+}
+
+func (m *Main) formatAIName(name string) string {
+	// Format AI name similar to GameStateRenderer
+	if len(name) > 10 {
+		return name[:10]
+	}
+	return name
+}
+
+func (m *Main) renderWinningTank(centerX, centerY float32) error {
+	if m.WinningTank == nil || m.TankTextures == nil {
+		return nil
+	}
+
+	// Get tank textures
+	bottomTexture := m.TankTextures.GetBottomTexture()
+	topTexture := m.TankTextures.GetTopTexture()
+
+	if bottomTexture == nil || topTexture == nil {
+		return nil
+	}
+
+	// Set color modulation for the tank color
+	tankColorSDL := m.WinningTank.Color.ToSDL()
+	sdl.SetTextureColorMod(bottomTexture, tankColorSDL.R, tankColorSDL.G, tankColorSDL.B)
+	sdl.SetTextureAlphaMod(bottomTexture, tankColorSDL.A)
+	sdl.SetTextureColorMod(topTexture, tankColorSDL.R, tankColorSDL.G, tankColorSDL.B)
+	sdl.SetTextureAlphaMod(topTexture, tankColorSDL.A)
+
+	// Scale tank size (make it larger for win screen)
+	baseWidth := 80.0
+	baseHeight := 112.0
+	scaleFactor := 50.0 / baseWidth // Make it twice as large as normal
+	scaledWidth := float32(baseWidth * scaleFactor * m.GameState.ScaleX)
+	scaledHeight := float32(baseHeight * scaleFactor * m.GameState.ScaleY)
+
+	// Calculate destination rectangle centered on position
+	dstRect := &sdl.FRect{
+		X: centerX - scaledWidth/2,
+		Y: centerY - scaledHeight/2,
+		W: scaledWidth,
+		H: scaledHeight,
+	}
+
+	// Render with rotation
+	adjustedRotation := m.WinningTank.Rotation + math.Pi/2
+	rotationAngle := adjustedRotation * 180.0 / math.Pi
+	center := &sdl.FPoint{X: scaledWidth / 2, Y: scaledHeight / 2}
+
+	// Render tank bottom and top
+	sdl.RenderTextureRotated(m.Renderer, bottomTexture, nil, dstRect, rotationAngle, center, sdl.FlipNone)
+	sdl.RenderTextureRotated(m.Renderer, topTexture, nil, dstRect, rotationAngle, center, sdl.FlipNone)
+
+	// Reset color modulation
+	sdl.SetTextureColorMod(bottomTexture, 255, 255, 255)
+	sdl.SetTextureAlphaMod(bottomTexture, 255)
+	sdl.SetTextureColorMod(topTexture, 255, 255, 255)
+	sdl.SetTextureAlphaMod(topTexture, 255)
+
+	return nil
+}
+
+func (m *Main) renderBitmapTextScaled(text string, x, y float32, r, g, b, a uint8, scaleX, scaleY float64) {
+	// Use the same bitmap font system as GameStateRenderer
+	sdl.SetRenderDrawColor(m.Renderer, r, g, b, a)
+
+	currentX := x
+	for _, char := range strings.ToUpper(text) {
+		pattern, exists := BitmapFont[char]
+		if !exists {
+			// Skip unknown characters
+			currentX += float32(6.0 * scaleX) // Move forward for spacing
+			continue
+		}
+
+		// Render each pixel of the character
+		for row := 0; row < len(pattern); row++ {
+			for col := 0; col < len(pattern[row]); col++ {
+				if pattern[row][col] {
+					pixelRect := &sdl.FRect{
+						X: currentX + float32(float64(col)*scaleX),
+						Y: y + float32(float64(row)*scaleY),
+						W: float32(scaleX),
+						H: float32(scaleY),
+					}
+					sdl.RenderFillRect(m.Renderer, pixelRect)
+				}
+			}
+		}
+
+		currentX += float32(6.0 * scaleX) // Move to next character position (5 pixels + 1 space)
+	}
+}
+
 func (m *Main) quit() error {
 	m.Running = false
 	return nil
@@ -324,8 +479,8 @@ func (m *Main) ToggleDebugMode() error {
 }
 
 func (m *Main) ResetGame() error {
-	// Only reset if we're in game mode
-	if m.GameMode != GameModeGame {
+	// Only reset if we're in game mode or win mode
+	if m.GameMode != GameModeGame && m.GameMode != GameModeWin {
 		return nil
 	}
 
@@ -344,6 +499,13 @@ func (m *Main) ResetGame() error {
 
 	// Re-set the hit sound callback
 	m.GameState.HitSoundCallback = m.playHitSound
+
+	// Re-set the win condition callback
+	m.GameState.WinCallback = m.onWinCondition
+
+	// Reset game mode and winning tank
+	m.GameMode = GameModeGame
+	m.WinningTank = nil
 
 	// Spawn tanks using the callback if available
 	if m.SpawnTanksCallback != nil {

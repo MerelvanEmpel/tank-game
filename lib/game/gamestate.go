@@ -48,6 +48,9 @@ type GameState struct {
 	// Callback for playing hit sound
 	HitSoundCallback func()
 
+	// Callback for win condition
+	WinCallback func(*Tank)
+
 	// Placement tracking for leaderboard
 	NextPlacement int // Next placement to assign (starts at total AI count, decreases as AIs die)
 }
@@ -292,15 +295,13 @@ func (gs *GameState) Update(deltaTime float64) {
 	}
 
 	// Check win condition
-	aliveTanks := 0
-	for _, tank := range gs.Tanks {
-		if tank.IsAlive {
-			aliveTanks++
-		}
-	}
+	aliveTanks := gs.GetAliveTanks()
 
-	if aliveTanks <= 1 {
-		// Game over - could trigger end game logic
+	if len(aliveTanks) == 1 {
+		// One tank remaining - trigger win condition
+		if gs.WinCallback != nil {
+			gs.WinCallback(aliveTanks[0])
+		}
 	}
 }
 

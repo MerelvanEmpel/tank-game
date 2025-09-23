@@ -7,13 +7,18 @@ import (
 	"image/color"
 	_ "image/png"
 	"math"
+	"math/rand"
 	"tank-game/lib/common"
+	"time"
 )
 
 const (
-	TileSize  = 16
-	TileGrass = 0
-	TileWater = 1
+	TileSize        = 16
+	TileGrass       = 0
+	TileWater       = 1
+	GrassSheetSize  = 64 // 64x64 grass sheet
+	GrassTileSize   = 16 // Each tile is 16x16
+	GrassSheetTiles = 4  // 4x4 grid of tiles in the sheet
 )
 
 type GameMap struct {
@@ -27,6 +32,9 @@ type GameMap struct {
 	gridHeight   int     // Number of tiles vertically
 	grassTexture *sdl.Texture
 	waterTexture *sdl.Texture
+
+	// Grass sheet system - stores which tile from the 4x4 grid to use for each position
+	grassTileGrid [][]int // 2D grid storing tile indices (0-15) from grass sheet
 
 	// Water color detection (kept for compatibility)
 	waterColor     color.RGBA
@@ -43,23 +51,30 @@ func NewGameMap() *GameMap {
 }
 
 func (gm *GameMap) Load(renderer *sdl.Renderer, mapPath string) error {
+	// Initialize random seed
+	rand.Seed(time.Now().UnixNano())
+
 	// Calculate grid dimensions
 	gm.gridWidth = (gm.width + TileSize - 1) / TileSize   // Ceiling division
 	gm.gridHeight = (gm.height + TileSize - 1) / TileSize // Ceiling division
 
 	// Initialize tile grid with grass tiles
 	gm.tileGrid = make([][]int, gm.gridHeight)
+	gm.grassTileGrid = make([][]int, gm.gridHeight)
 	for i := range gm.tileGrid {
 		gm.tileGrid[i] = make([]int, gm.gridWidth)
+		gm.grassTileGrid[i] = make([]int, gm.gridWidth)
 		for j := range gm.tileGrid[i] {
 			gm.tileGrid[i][j] = TileGrass
+			// Randomly select a tile from the 4x4 grass sheet (0-15)
+			gm.grassTileGrid[i][j] = rand.Intn(GrassSheetTiles * GrassSheetTiles)
 		}
 	}
 
-	// Load grass texture
-	err := gm.loadTileTexture(renderer, "assets/image/grass.png", &gm.grassTexture)
+	// Load grass sheet texture
+	err := gm.loadTileTexture(renderer, "assets/image/grass_sheet.png", &gm.grassTexture)
 	if err != nil {
-		return fmt.Errorf("failed to load grass texture: %w", err)
+		return fmt.Errorf("failed to load grass sheet texture: %w", err)
 	}
 
 	// Load water texture
@@ -191,21 +206,51 @@ func (gm *GameMap) RenderScaled(renderer *sdl.Renderer, scaleX, scaleY, windowWi
 				continue
 			}
 
-			// Choose texture based on tile type (use existing grid if within bounds, otherwise default to grass)
+			// Choose texture and source rectangle based on tile type
 			var texture *sdl.Texture
+			var srcRect *sdl.FRect
+
 			if y < gm.gridHeight && x < gm.gridWidth {
 				// Use existing tile data
 				switch gm.tileGrid[y][x] {
 				case TileGrass:
 					texture = gm.grassTexture
+					// Calculate source rectangle for the random grass tile
+					tileIndex := gm.grassTileGrid[y][x]
+					tileX := tileIndex % GrassSheetTiles
+					tileY := tileIndex / GrassSheetTiles
+					srcRect = &sdl.FRect{
+						X: float32(tileX * GrassTileSize),
+						Y: float32(tileY * GrassTileSize),
+						W: float32(GrassTileSize),
+						H: float32(GrassTileSize),
+					}
 				case TileWater:
 					texture = gm.waterTexture
+					srcRect = nil // Use entire water texture
 				default:
-					texture = gm.grassTexture // Default to grass
+					texture = gm.grassTexture
+					// Default to first grass tile (0,0)
+					srcRect = &sdl.FRect{
+						X: 0,
+						Y: 0,
+						W: float32(GrassTileSize),
+						H: float32(GrassTileSize),
+					}
 				}
 			} else {
-				// Outside the original map bounds, fill with grass
+				// Outside the original map bounds, fill with random grass
 				texture = gm.grassTexture
+				// Generate a random tile for areas outside the original map
+				randomTileIndex := rand.Intn(GrassSheetTiles * GrassSheetTiles)
+				tileX := randomTileIndex % GrassSheetTiles
+				tileY := randomTileIndex / GrassSheetTiles
+				srcRect = &sdl.FRect{
+					X: float32(tileX * GrassTileSize),
+					Y: float32(tileY * GrassTileSize),
+					W: float32(GrassTileSize),
+					H: float32(GrassTileSize),
+				}
 			}
 
 			if texture == nil {
@@ -223,8 +268,8 @@ func (gm *GameMap) RenderScaled(renderer *sdl.Renderer, scaleX, scaleY, windowWi
 				H: scaledTileSize,
 			}
 
-			// Render the tile
-			success := sdl.RenderTexture(renderer, texture, nil, dstRect)
+			// Render the tile with appropriate source rectangle
+			success := sdl.RenderTexture(renderer, texture, srcRect, dstRect)
 			if !success {
 				return fmt.Errorf("failed to render tile at (%d, %d): %s", x, y, sdl.GetError())
 			}
