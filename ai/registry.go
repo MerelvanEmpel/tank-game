@@ -22,4 +22,7 @@ func init() {
 	RegisterAI("example", func() game.AI { return NewExampleAI() })
 	RegisterAI("jasper_ai", func() game.AI { return NewAdvancedAI() })
 	RegisterAI("max_ai", func() game.AI { return NewMaxAI() })
+	RegisterAI("bert_ai", func() game.AI { return NewBertAI() })
+	RegisterAI("dumb_left_ai", func() game.AI { return NewDumbAI(game.Commands{TurnLeft: true}) })
+	RegisterAI("dumb_right_ai", func() game.AI { return NewDumbAI(game.Commands{TurnRight: true}) })
 }

@@ -6,18 +6,10 @@ import (
 )
 
 // ExampleAI demonstrates a basic AI implementation
-type ExampleAI struct {
-	name string
-}
+type ExampleAI struct{}
 
 func NewExampleAI() *ExampleAI {
-	return &ExampleAI{
-		name: "Example AI",
-	}
-}
-
-func (ai *ExampleAI) GetName() string {
-	return ai.name
+	return &ExampleAI{}
 }
 
 func (ai *ExampleAI) Initialize(_ game.AIState) {

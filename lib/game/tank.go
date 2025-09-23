@@ -116,7 +116,7 @@ func (t *Tank) MoveBackward(deltaTime float64) {
 	dy := -math.Sin(t.Rotation)
 
 	// Apply acceleration in backward direction (slower)
-	backwardMultiplier := 0.5
+	backwardMultiplier := 1.0
 	t.Velocity.X += dx * t.Acceleration * backwardMultiplier * deltaTime
 	t.Velocity.Y += dy * t.Acceleration * backwardMultiplier * deltaTime
 
@@ -133,6 +133,9 @@ func (t *Tank) TurnLeft(deltaTime float64) {
 		return
 	}
 	t.Rotation -= t.RotationSpeed * deltaTime
+	if t.Rotation < -math.Pi {
+		t.Rotation += 2 * math.Pi
+	}
 }
 
 func (t *Tank) TurnRight(deltaTime float64) {
@@ -140,6 +143,9 @@ func (t *Tank) TurnRight(deltaTime float64) {
 		return
 	}
 	t.Rotation += t.RotationSpeed * deltaTime
+	if t.Rotation > math.Pi {
+		t.Rotation -= 2 * math.Pi
+	}
 }
 
 func (t *Tank) TakeDamage(damage int) {

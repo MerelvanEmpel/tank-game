@@ -28,17 +28,20 @@ type AIMyTankState struct {
 	Position common.Vector2
 	Rotation float64
 
+	Health int
+
 	Velocity common.Vector2
 }
 
 type AIOtherTankState struct {
 	Position common.Vector2
 	Rotation float64
+
+	Health int
 }
 
 // AI interface that all tank AI implementations must satisfy
 type AI interface {
-	GetName() string
 	Initialize(state AIState)
 	Update(state AIState, commands *Commands)
 }
@@ -65,6 +68,7 @@ func (aic *AIController) Initialize() {
 		MyTank: AIMyTankState{
 			Position: aic.Tank.Position,
 			Rotation: aic.Tank.Rotation,
+			Health:   aic.Tank.Health,
 			Velocity: aic.Tank.Velocity,
 		},
 	}
@@ -83,6 +87,7 @@ func (aic *AIController) Update(gameState *GameState, deltaTime float64) {
 		MyTank: AIMyTankState{
 			Position: aic.Tank.Position,
 			Rotation: aic.Tank.Rotation,
+			Health:   aic.Tank.Health,
 			Velocity: aic.Tank.Velocity,
 		},
 	}
@@ -91,6 +96,7 @@ func (aic *AIController) Update(gameState *GameState, deltaTime float64) {
 		aiState.VisibleTanks = append(aiState.VisibleTanks, AIOtherTankState{
 			Position: tank.Position,
 			Rotation: tank.Rotation,
+			Health:   tank.Health,
 		})
 	}
 

@@ -14,11 +14,12 @@ import (
 const (
 	windowTitle = "Tank game"
 
-	windowW = 1024
-	windowH = 512
+	windowW = 800
+	windowH = 450
+
 	// Arena width is reduced to account for leaderboard strip (200 pixels)
-	arenaW = 824 // 1024 - 200 (leaderboard width)
-	arenaH = 512
+	ArenaW = 600 // windowW - 200 (leaderboard width)
+	ArenaH = 450
 
 	frameMinSleep = time.Second / 100
 
@@ -87,7 +88,7 @@ func NewMain() *Main {
 		// Hit sound is disabled by default
 		HitSoundEnabled: false,
 
-		GameState: NewGameState(arenaW, arenaH),
+		GameState: NewGameState(ArenaW, ArenaH),
 		GameMap:   NewGameMap(),
 	}
 }
@@ -98,7 +99,7 @@ func (m *Main) Run() error {
 	}
 	defer sdl.Quit()
 
-	if !sdl.CreateWindowAndRenderer(windowTitle, windowW, windowH, sdl.WindowResizable, &m.Window, &m.Renderer) {
+	if !sdl.CreateWindowAndRenderer(windowTitle, windowW, windowH, 0, &m.Window, &m.Renderer) {
 		return fmt.Errorf("could not create window: %s", sdl.GetError())
 	}
 	defer sdl.DestroyRenderer(m.Renderer)
@@ -108,7 +109,7 @@ func (m *Main) Run() error {
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeEscape, m.quit))
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeF11, m.toggleFullscreen))
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeMinus, m.toggleHitSound))
-	m.InputManager.AddHandler(NewWindowResizeInputHandler(m.onWindowResize))
+	//m.InputManager.AddHandler(NewWindowResizeInputHandler(m.onWindowResize))
 
 	// Add debug mode and game reset keybind handlers
 	m.InputManager.AddHandler(NewDebugModeKeybindHandler(m))
@@ -414,7 +415,7 @@ func (m *Main) ResetGame() error {
 	currentWindowHeight := m.GameState.ActualWindowHeight
 
 	// Create a new game state with the original arena dimensions
-	m.GameState = NewGameState(arenaW, arenaH)
+	m.GameState = NewGameState(ArenaW, ArenaH)
 
 	// Restore the current window dimensions to preserve scaling
 	m.GameState.UpdateWindowSize(currentWindowWidth, currentWindowHeight)

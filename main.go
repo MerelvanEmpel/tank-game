@@ -145,8 +145,6 @@ func spawnTanks(gameState *game.GameState) error {
 			return fmt.Errorf("failed to add AI %s: %w", name, err)
 		}
 
-		// Use AI name for debugging
-		_ = name
 		i++
 	}
 

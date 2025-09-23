@@ -7,7 +7,6 @@ import (
 )
 
 type MaxAI struct {
-	name          string
 	wasInWater    int
 	lastHealth    int
 	lastPos       common.Vector2
@@ -19,15 +18,10 @@ type MaxAI struct {
 
 func NewMaxAI() *MaxAI {
 	return &MaxAI{
-		name:         "Test AI 4",
 		lastHealth:   100,
 		lastPos:      common.NewVector2(-1, -1),
 		moveCooldown: 5,
 	}
-}
-
-func (ai *MaxAI) GetName() string {
-	return ai.name
 }
 
 func (ai *MaxAI) Initialize(_ game.AIState) {
