@@ -55,14 +55,17 @@ type Main struct {
 	GameMode    GameModeState
 	AudioPlayed bool
 
-	// Main menu state
-	MainMenu *MainMenu
-
 	// Hit sound state
 	HitAudioStream  *sdl.AudioStream
 	HitAudioBuf     []byte
 	HitAudioDev     sdl.AudioDeviceID
 	HitSoundEnabled bool
+
+	// Soundtrack state
+	SoundtrackAudioStream *sdl.AudioStream
+	SoundtrackAudioBuf    []byte
+	SoundtrackAudioDev    sdl.AudioDeviceID
+	SoundtrackEnabled     bool
 
 	// Game state
 	GameState    *GameState
@@ -86,6 +89,9 @@ func NewMain() *Main {
 
 		// Hit sound is disabled by default
 		HitSoundEnabled: false,
+
+		// Soundtrack is enabled by default
+		SoundtrackEnabled: true,
 
 		GameState: NewGameState(arenaW, arenaH),
 		GameMap:   NewGameMap(),
@@ -142,19 +148,20 @@ func (m *Main) Run() error {
 	m.RenderManager.AddRenderer(NewMapRenderer(m.GameMap, m.GameState))
 	m.RenderManager.AddRenderer(NewGameStateRenderer(m.GameState, m.TankTextures, m.Renderer))
 
-	// Initialize and load main menu
-	m.MainMenu = NewMainMenu(m.Renderer)
-	m.MainMenu.UpdateWindowSize(float64(windowW), float64(windowH))
-	err = m.MainMenu.Load()
-	if err != nil {
-		return fmt.Errorf("failed to load main menu: %w", err)
-	}
-
 	// Load hit sound
 	err = m.loadHitSound()
 	if err != nil {
 		return fmt.Errorf("failed to load hit sound: %w", err)
 	}
+
+	// Load soundtrack
+	err = m.loadSoundtrack()
+	if err != nil {
+		return fmt.Errorf("failed to load soundtrack: %w", err)
+	}
+
+	// Start playing soundtrack
+	m.playSoundtrack()
 
 	// Run the main loop
 	err = m.mainLoop()
@@ -217,12 +224,45 @@ func (m *Main) loadHitSound() error {
 	return nil
 }
 
+func (m *Main) loadSoundtrack() error {
+	var audioBuf *uint8
+	var audioLen uint32
+	spec := sdl.AudioSpec{}
+	if !sdlLoadWAV("assets/sound/soundtrack.wav", &spec, &audioBuf, &audioLen) {
+		return fmt.Errorf("failed to load soundtrack.wav: %s", sdl.GetError())
+	}
+
+	// Create audio stream using SDL 3 API
+	stream := sdlOpenAudioDeviceStream(sdl.AudioDeviceDefaultPlayback, &spec, 0, nil)
+	if stream == nil {
+		return fmt.Errorf("failed to open soundtrack audio device stream: %s", sdl.GetError())
+	}
+
+	// Get the device ID from the stream
+	dev := sdlGetAudioStreamDevice(stream)
+
+	m.SoundtrackAudioStream = stream
+	m.SoundtrackAudioBuf = unsafe.Slice(audioBuf, audioLen)
+	m.SoundtrackAudioDev = dev
+
+	return nil
+}
+
 func (m *Main) playHitSound() {
 	if m.HitSoundEnabled && m.HitAudioStream != nil {
 		// Put audio data into the stream
 		sdlPutAudioStreamData(m.HitAudioStream, unsafe.Pointer(&m.HitAudioBuf[0]), len(m.HitAudioBuf))
 		// Resume the audio device to start playback
 		sdlResumeAudioDevice(m.HitAudioDev)
+	}
+}
+
+func (m *Main) playSoundtrack() {
+	if m.SoundtrackEnabled && m.SoundtrackAudioStream != nil {
+		// Put audio data into the stream
+		sdlPutAudioStreamData(m.SoundtrackAudioStream, unsafe.Pointer(&m.SoundtrackAudioBuf[0]), len(m.SoundtrackAudioBuf))
+		// Resume the audio device to start playback
+		sdlResumeAudioDevice(m.SoundtrackAudioDev)
 	}
 }
 
@@ -280,25 +320,6 @@ func (m *Main) uploadFixedImageToTexture(img image.Image, texture *sdl.Texture) 
 	success := sdl.UpdateTexture(texture, nil, unsafe.Pointer(&pixels[0]), int32(width*4))
 	if !success {
 		return fmt.Errorf("failed to update texture: %s", sdl.GetError())
-	}
-
-	return nil
-}
-func (m *Main) updateMenu(deltaSeconds float64) error {
-	// Get mouse state
-	var mouseX, mouseY float32
-	mouseButtons := sdl.GetMouseState(&mouseX, &mouseY)
-	mousePressed := mouseButtons&sdl.ButtonLMask != 0
-
-	// Update menu
-	m.MainMenu.Update(deltaSeconds, int(mouseX), int(mouseY), mousePressed)
-
-	// Check menu state
-	if m.MainMenu.ShouldStartGame() {
-		m.GameMode = GameModeGame
-		m.MainMenu.Reset()
-	} else if m.MainMenu.ShouldQuit() {
-		m.Running = false
 	}
 
 	return nil
@@ -444,11 +465,6 @@ func (m *Main) ResetGame() error {
 func (m *Main) onWindowResize(newWidth, newHeight int) error {
 	// Update GameState with new window dimensions
 	m.GameState.UpdateWindowSize(float64(newWidth), float64(newHeight))
-
-	// Update MainMenu with new window dimensions
-	if m.MainMenu != nil {
-		m.MainMenu.UpdateWindowSize(float64(newWidth), float64(newHeight))
-	}
 
 	return nil
 }

@@ -32,9 +32,6 @@ type GameMap struct {
 	grassTexture *sdl.Texture
 	waterTexture *sdl.Texture
 
-	// Object system
-	objectManager *ObjectManager
-
 	// Water color detection (kept for compatibility)
 	waterColor     color.RGBA
 	colorTolerance uint32
@@ -46,7 +43,6 @@ func NewGameMap() *GameMap {
 		colorTolerance: 20,                                             // Allow variation in water color
 		width:          1052,                                           // Fixed map width
 		height:         512,                                            // Fixed map height
-		objectManager:  NewObjectManager(),                             // Initialize object manager
 	}
 }
 
@@ -78,12 +74,6 @@ func (gm *GameMap) Load(renderer *sdl.Renderer, mapPath string) error {
 
 	// Set water tiles based on existing water areas
 	gm.setWaterTiles()
-
-	// Load object sprite sheet
-	err = gm.objectManager.Load(renderer, "assets/image/sprite_sheet.png")
-	if err != nil {
-		return fmt.Errorf("failed to load object sprite sheet: %w", err)
-	}
 
 	return nil
 }
@@ -207,11 +197,6 @@ func (gm *GameMap) IsValidTankPosition(position common.Vector2, tankRadius float
 		return false
 	}
 
-	// Check collision with objects
-	if gm.objectManager != nil && gm.objectManager.CheckCollision(position, tankRadius) {
-		return false
-	}
-
 	return true
 }
 
@@ -282,12 +267,6 @@ func (gm *GameMap) RenderScaled(renderer *sdl.Renderer, scaleX, scaleY, windowWi
 		}
 	}
 
-	// Render objects on top of tiles
-	err := gm.objectManager.Render(renderer, scaleX, scaleY)
-	if err != nil {
-		return fmt.Errorf("failed to render objects: %w", err)
-	}
-
 	return nil
 }
 
@@ -304,9 +283,6 @@ func (gm *GameMap) Cleanup() {
 		sdl.DestroyTexture(gm.waterTexture)
 		gm.waterTexture = nil
 	}
-	if gm.objectManager != nil {
-		gm.objectManager.Cleanup()
-	}
 }
 
 func (gm *GameMap) GetWidth() int {
@@ -315,32 +291,4 @@ func (gm *GameMap) GetWidth() int {
 
 func (gm *GameMap) GetHeight() int {
 	return gm.height
-}
-
-// PlaceObject places an object at the specified position on the map
-func (gm *GameMap) PlaceObject(objectID int, position common.Vector2) error {
-	if gm.objectManager == nil {
-		return fmt.Errorf("object manager not initialized")
-	}
-	return gm.objectManager.PlaceObject(objectID, position)
-}
-
-// RemoveObject removes an object at the specified position
-func (gm *GameMap) RemoveObject(position common.Vector2) bool {
-	if gm.objectManager == nil {
-		return false
-	}
-	return gm.objectManager.RemoveObject(position)
-}
-
-// GetObjectManager returns the object manager for advanced operations
-func (gm *GameMap) GetObjectManager() *ObjectManager {
-	return gm.objectManager
-}
-
-// ClearAllObjects removes all placed objects from the map
-func (gm *GameMap) ClearAllObjects() {
-	if gm.objectManager != nil {
-		gm.objectManager.ClearAllObjects()
-	}
 }
