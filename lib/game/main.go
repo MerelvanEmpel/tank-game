@@ -557,24 +557,9 @@ func (m *Main) ResetGame() error {
 		return nil
 	}
 
-	// Store current actual window dimensions to preserve scaling
-	currentWindowWidth := m.GameState.ActualWindowWidth
-	currentWindowHeight := m.GameState.ActualWindowHeight
-
-	// Create a new game state with the original arena dimensions
-	m.GameState = NewGameState(ArenaW, ArenaH)
-
-	// Restore the current window dimensions to preserve scaling
-	m.GameState.UpdateWindowSize(currentWindowWidth, currentWindowHeight)
-
-	// Re-set the map reference
-	m.GameState.SetGameMap(m.GameMap)
-
-	// Re-set the hit sound callback
-	m.GameState.HitSoundCallback = m.playHitSound
-
-	// Re-set the win condition callback
-	m.GameState.WinCallback = m.onWinCondition
+	// Reset the existing GameState instead of creating a new one
+	// This preserves references held by input handlers
+	m.GameState.Reset()
 
 	// Reset game mode and winning tank
 	m.GameMode = GameModeGame

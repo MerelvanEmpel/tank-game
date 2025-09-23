@@ -473,6 +473,27 @@ func (gs *GameState) SetTimeScale(scale float64) {
 	gs.TimeScale = scale
 }
 
+// Reset clears all dynamic game data while preserving the GameState instance
+// This ensures input handlers that reference this GameState continue to work
+func (gs *GameState) Reset() {
+	// Clear all dynamic collections
+	gs.Tanks = make([]*Tank, 0)
+	gs.Projectiles = make([]*Projectile, 0)
+	gs.AIControllers = make([]*AIController, 0)
+	gs.HealthPopups = make([]*HealthPopup, 0)
+	gs.Explosions = make([]*Explosion, 0)
+
+	// Reset game state variables
+	gs.GameTime = 0
+	gs.IsRunning = true
+	gs.IsPaused = false
+	gs.TimeScale = 1.0
+	gs.NextPlacement = 0
+
+	// Note: We preserve window dimensions, scaling, callbacks, and GameMap
+	// as these should not be reset during game restart
+}
+
 func (gs *GameState) handleTankCollisions() {
 	tankRadius := TankRadius // Half of tank size (25x25)
 
