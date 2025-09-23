@@ -1,7 +1,6 @@
 package ai
 
 import (
-	"fmt"
 	"math"
 	"tank-game/lib/common"
 	"tank-game/lib/game"
@@ -76,11 +75,11 @@ func (a *BertAI) Update(state game.AIState, commands *game.Commands) {
 		}
 	}
 
-	fmt.Printf("====================================\n")
-	fmt.Printf("BertAI state:    %+v\n", a.state)
-	fmt.Printf("BertAI targetRot:%+v\n", a.targetRotation)
-	fmt.Printf("BertAI mytank:   %+v\n", state.MyTank)
-	fmt.Printf("BertAI commands: %+v\n", commands)
+	//fmt.Printf("====================================\n")
+	//fmt.Printf("BertAI state:    %+v\n", a.state)
+	//fmt.Printf("BertAI targetRot:%+v\n", a.targetRotation)
+	//fmt.Printf("BertAI mytank:   %+v\n", state.MyTank)
+	//fmt.Printf("BertAI commands: %+v\n", commands)
 }
 
 func (a *BertAI) calculateAngle(pos1, pos2 common.Vector2) float64 {

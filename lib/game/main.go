@@ -94,7 +94,7 @@ func NewMain() *Main {
 		// Soundtrack is enabled by default
 		SoundtrackEnabled: true,
 
-		GameState: NewGameState(arenaW, arenaH),
+		GameState: NewGameState(ArenaW, ArenaH),
 		GameMap:   NewGameMap(),
 
 		// Initialize fade animation
