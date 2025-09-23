@@ -118,7 +118,7 @@ func (m *Main) Run() error {
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeEscape, m.quit))
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeF11, m.toggleFullscreen))
 	m.InputManager.AddHandler(NewKeyBindInputHandler(sdl.KeycodeMinus, m.toggleHitSound))
-	//m.InputManager.AddHandler(NewWindowResizeInputHandler(m.onWindowResize))
+	m.InputManager.AddHandler(NewWindowResizeInputHandler(m.onWindowResize))
 
 	// Add debug mode and game reset keybind handlers
 	m.InputManager.AddHandler(NewDebugModeKeybindHandler(m))

@@ -91,9 +91,15 @@ func (gs *GameState) UpdateWindowSize(newWidth, newHeight float64) {
 	gs.WindowWidth = effectiveWidth
 	gs.WindowHeight = newHeight
 
-	// Calculate scaling factors based on the original arena dimensions
-	gs.ScaleX = effectiveWidth / gs.ArenaWidth
-	gs.ScaleY = newHeight / gs.ArenaHeight
+	// Calculate uniform scaling factor to maintain aspect ratio
+	// Use the smaller ratio to ensure the entire arena fits in the window
+	scaleX := effectiveWidth / gs.ArenaWidth
+	scaleY := newHeight / gs.ArenaHeight
+	uniformScale := math.Min(scaleX, scaleY)
+
+	// Use uniform scaling for both axes to prevent position drift
+	gs.ScaleX = uniformScale
+	gs.ScaleY = uniformScale
 }
 
 // Transform game coordinates to screen coordinates
