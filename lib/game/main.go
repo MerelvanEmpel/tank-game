@@ -172,7 +172,7 @@ func (m *Main) Run() error {
 	}
 
 	// Start playing soundtrack
-	//m.playSoundtrack()
+	m.playSoundtrack()
 
 	// Run the main loop
 	err = m.mainLoop()
