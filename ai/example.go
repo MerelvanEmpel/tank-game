@@ -2,6 +2,7 @@ package ai
 
 import (
 	"math"
+	"tank-game/lib/common"
 	"tank-game/lib/game"
 )
 
@@ -17,8 +18,6 @@ func (ai *ExampleAI) Initialize(_ game.AIState) {
 }
 
 func (ai *ExampleAI) Update(state game.AIState, commands *game.Commands) {
-	// Simple AI logic: move forward and turn randomly
-
 	// Always move forward
 	commands.MoveForward = true
 
@@ -29,18 +28,7 @@ func (ai *ExampleAI) Update(state game.AIState, commands *game.Commands) {
 	}
 
 	// Turn towards enemy
-	nearestEnemyPos := nearestEnemy.Position
-	tankPos := state.MyTank.Position
-	angle := math.Atan2(nearestEnemyPos.Y-tankPos.Y, nearestEnemyPos.X-tankPos.X)
-	angleDiff := angle - state.MyTank.Rotation
-
-	// Normalize angle difference
-	for angleDiff > math.Pi {
-		angleDiff -= 2 * math.Pi
-	}
-	for angleDiff < -math.Pi {
-		angleDiff += 2 * math.Pi
-	}
+	angleDiff := common.WrapToPi(state.MyTank.Position.RandianTo(nearestEnemy.Position) - state.MyTank.Rotation)
 
 	// Turn towards target
 	if angleDiff > 0.1 {
@@ -50,17 +38,7 @@ func (ai *ExampleAI) Update(state game.AIState, commands *game.Commands) {
 	}
 
 	// Fire if roughly aimed at enemy (tank rotation is now barrel direction)
-	aimError := angle - state.MyTank.Rotation
-
-	// Normalize aim error
-	for aimError > math.Pi {
-		aimError -= 2 * math.Pi
-	}
-	for aimError < -math.Pi {
-		aimError += 2 * math.Pi
-	}
-
-	if math.Abs(aimError) < 0.1 {
+	if math.Abs(angleDiff) < 0.1 {
 		commands.Fire = true
 	}
 }
@@ -74,12 +52,7 @@ func (ai *ExampleAI) findNearestEnemy(state game.AIState) (game.AIOtherTankState
 	minDistance := math.MaxFloat64
 
 	for _, tank := range state.VisibleTanks {
-		tankPos := tank.Position
-		myTankPos := state.MyTank.Position
-		dx := tankPos.X - myTankPos.X
-		dy := tankPos.Y - myTankPos.Y
-		distance := math.Sqrt(dx*dx + dy*dy)
-
+		distance := state.MyTank.Position.DistanceTo(tank.Position)
 		if distance < minDistance {
 			minDistance = distance
 			nearest = tank

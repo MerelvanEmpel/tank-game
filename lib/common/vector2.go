@@ -1,6 +1,9 @@
 package common
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 type Vector2 struct {
 	X, Y float64
@@ -35,4 +38,14 @@ func (v *Vector2) Lerp(o *Vector2, t float64) Vector2 {
 		X: Lerp(v.X, o.X, t),
 		Y: Lerp(v.Y, o.Y, t),
 	}
+}
+
+func (v *Vector2) DistanceTo(o Vector2) float64 {
+	dx := v.X - o.X
+	dy := v.Y - o.Y
+	return math.Sqrt(dx*dx + dy*dy)
+}
+
+func (v *Vector2) RandianTo(o Vector2) float64 {
+	return math.Atan2(o.Y-v.Y, o.X-v.X)
 }

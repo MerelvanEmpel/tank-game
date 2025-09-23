@@ -14,6 +14,6 @@ func NewDumbAI(commands game.Commands) *DumbAI {
 
 func (a *DumbAI) Initialize(_ game.AIState) {}
 
-func (a *DumbAI) Update(state game.AIState, commands *game.Commands) {
+func (a *DumbAI) Update(_ game.AIState, commands *game.Commands) {
 	*commands = a.commands
 }

@@ -132,20 +132,14 @@ func (t *Tank) TurnLeft(deltaTime float64) {
 	if !t.IsAlive {
 		return
 	}
-	t.Rotation -= t.RotationSpeed * deltaTime
-	if t.Rotation < -math.Pi {
-		t.Rotation += 2 * math.Pi
-	}
+	t.Rotation = common.WrapToPi(t.Rotation - t.RotationSpeed*deltaTime)
 }
 
 func (t *Tank) TurnRight(deltaTime float64) {
 	if !t.IsAlive {
 		return
 	}
-	t.Rotation += t.RotationSpeed * deltaTime
-	if t.Rotation > math.Pi {
-		t.Rotation -= 2 * math.Pi
-	}
+	t.Rotation = common.WrapToPi(t.Rotation + t.RotationSpeed*deltaTime)
 }
 
 func (t *Tank) TakeDamage(damage int) {

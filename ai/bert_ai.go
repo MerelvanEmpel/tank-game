@@ -38,13 +38,11 @@ func (a *BertAI) Update(state game.AIState, commands *game.Commands) {
 	}
 
 	if a.state == BertAIStateMoveToCorner {
-		distanceToTarget := math.Abs(state.MyTank.Position.X - a.targetPos.X + state.MyTank.Position.Y - a.targetPos.Y)
-		if distanceToTarget < 1 {
+		if math.Abs(state.MyTank.Position.DistanceTo(a.targetPos)) < 1 {
 			a.state = BertAIStateDefendCorner
 			a.targetRotation = a.findTargetRotation(state.MyTank)
 		} else {
-			//angleDiff := a.angleDiff(a.calculateAngle(a.targetPos, state.MyTank.Position), state.MyTank.Rotation)
-			angleDiff := a.angleDiff(a.calculateAngle(state.MyTank.Position, a.targetPos), state.MyTank.Rotation)
+			angleDiff := a.angleDiff(a.targetPos.RandianTo(state.MyTank.Position), state.MyTank.Rotation)
 
 			if angleDiff > 0.05 {
 				commands.TurnRight = true
@@ -62,39 +60,25 @@ func (a *BertAI) Update(state game.AIState, commands *game.Commands) {
 	}
 
 	if a.state == BertAIStateDefendCorner {
-		commands.Fire = true
-
-		angleDiff := a.angleDiff(a.targetRotation, state.MyTank.Rotation)
-		//angleDiff := a.angleDiff(a.calculateAngle(common.Vector2{X: game.ArenaW / 2, Y: game.ArenaH / 2}, state.MyTank.Position), state.MyTank.Rotation)
-		if angleDiff > 0.05 {
-			commands.TurnRight = true
-		} else if angleDiff < -0.05 {
-			commands.TurnLeft = true
+		nearestEnemy, ok := a.findNearestEnemy(state)
+		if !ok {
+			a.state = BertAIStateMoveToCorner
+			a.targetPos = a.findNextCorner(state.MyTank.Position)
 		} else {
-			a.targetRotation = a.findTargetRotation(state.MyTank)
+			angleDiff := a.angleDiff(state.MyTank.Position.RandianTo(nearestEnemy.Position), state.MyTank.Rotation)
+			if angleDiff > 0.05 {
+				commands.TurnRight = true
+			} else if angleDiff < -0.05 {
+				commands.TurnLeft = true
+			} else {
+				commands.Fire = true
+			}
 		}
 	}
-
-	//fmt.Printf("====================================\n")
-	//fmt.Printf("BertAI state:    %+v\n", a.state)
-	//fmt.Printf("BertAI targetRot:%+v\n", a.targetRotation)
-	//fmt.Printf("BertAI mytank:   %+v\n", state.MyTank)
-	//fmt.Printf("BertAI commands: %+v\n", commands)
-}
-
-func (a *BertAI) calculateAngle(pos1, pos2 common.Vector2) float64 {
-	return math.Atan2(pos1.Y-pos2.Y, pos1.X-pos2.X)
 }
 
 func (a *BertAI) angleDiff(x, y float64) float64 {
-	d := x - y
-	if d > math.Pi {
-		d -= 2 * math.Pi
-	}
-	if d < -math.Pi {
-		d += 2 * math.Pi
-	}
-	return d
+	return common.WrapToPi(x - y)
 }
 
 func (a *BertAI) findNearestCorner(currentPos common.Vector2) common.Vector2 {
@@ -110,9 +94,20 @@ func (a *BertAI) findNearestCorner(currentPos common.Vector2) common.Vector2 {
 	return common.Vector2{X: game.ArenaW - a.cornerOffset, Y: game.ArenaH - a.cornerOffset}
 }
 
-func (a *BertAI) findTargetRotation(myTank game.AIMyTankState) float64 {
-	//angleDiff := a.angleDiff(a.calculateAngle(common.Vector2{X: game.ArenaW / 2, Y: game.ArenaH / 2}, myTank.Position), myTank.Rotation)
+func (a *BertAI) findNextCorner(currentPos common.Vector2) common.Vector2 {
+	if currentPos.X < (game.ArenaW / 2) {
+		if currentPos.Y < (game.ArenaH / 2) {
+			return common.Vector2{X: game.ArenaW - a.cornerOffset, Y: a.cornerOffset}
+		}
+		return common.Vector2{X: a.cornerOffset, Y: a.cornerOffset}
+	}
+	if currentPos.Y < (game.ArenaH / 2) {
+		return common.Vector2{X: game.ArenaW - a.cornerOffset, Y: game.ArenaH - a.cornerOffset}
+	}
+	return common.Vector2{X: a.cornerOffset, Y: game.ArenaH - a.cornerOffset}
+}
 
+func (a *BertAI) findTargetRotation(myTank game.AIMyTankState) float64 {
 	if myTank.Position.X < (game.ArenaH / 2) {
 		if myTank.Position.Y < (game.ArenaH / 2) {
 			return math.Pi * .25
@@ -123,4 +118,23 @@ func (a *BertAI) findTargetRotation(myTank game.AIMyTankState) float64 {
 		return math.Pi * .75
 	}
 	return math.Pi * -.75
+}
+
+func (a *BertAI) findNearestEnemy(state game.AIState) (game.AIOtherTankState, bool) {
+	if len(state.VisibleTanks) == 0 {
+		return game.AIOtherTankState{}, false
+	}
+
+	var nearest game.AIOtherTankState
+	minDistance := math.MaxFloat64
+
+	for _, tank := range state.VisibleTanks {
+		distance := state.MyTank.Position.DistanceTo(tank.Position)
+		if distance < minDistance {
+			minDistance = distance
+			nearest = tank
+		}
+	}
+
+	return nearest, true
 }

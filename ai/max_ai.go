@@ -32,17 +32,7 @@ func (ai *MaxAI) Update(state game.AIState, commands *game.Commands) {
 
 	nearestEnemy, enemyFound := ai.findNearestEnemy(state)
 	if enemyFound {
-		nearestEnemyPos := nearestEnemy.Position
-		tankPos := state.MyTank.Position
-		angle := math.Atan2(nearestEnemyPos.Y-tankPos.Y, nearestEnemyPos.X-tankPos.X) // CHEAT SHEET
-
-		angleDiff := angle - state.MyTank.Rotation
-		for angleDiff > math.Pi {
-			angleDiff -= 2 * math.Pi
-		}
-		for angleDiff < -math.Pi {
-			angleDiff += 2 * math.Pi
-		}
+		angleDiff := common.WrapToPi(state.MyTank.Position.RandianTo(nearestEnemy.Position) - state.MyTank.Rotation)
 
 		if ai.evadeTurn > 0 {
 			commands.TurnRight = true
@@ -104,12 +94,7 @@ func (ai *MaxAI) findNearestEnemy(state game.AIState) (game.AIOtherTankState, bo
 	minDistance := math.MaxFloat64
 
 	for _, tank := range state.VisibleTanks {
-		tankPos := tank.Position
-		myTankPos := state.MyTank.Position
-		dx := tankPos.X - myTankPos.X
-		dy := tankPos.Y - myTankPos.Y
-		distance := math.Sqrt(dx*dx + dy*dy)
-
+		distance := state.MyTank.Position.DistanceTo(tank.Position)
 		if distance < minDistance {
 			minDistance = distance
 			nearest = tank
