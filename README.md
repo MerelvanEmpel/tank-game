@@ -13,12 +13,12 @@ Tank Game is a real-time combat simulation where AI-controlled tanks fight in a 
 - **Physics-Based Movement**: Acceleration, friction, and collision detection
 - **Health & Damage System**: Tanks start with 100 HP, projectiles deal 5 damage
 - **Firing Mechanics**: 0.5-second cooldown between shots prevents spam
-- **Arena Boundaries**: 1024x512 pixel battlefield with water obstacles
+- **Arena Boundaries**: 600x450 pixel battlefield with water obstacles
 - **Visual Feedback**: SDL3-based graphics with colorful tank identification
 
 ### Game Mechanics
 
-- **Arena Size**: 1024x512 pixels
+- **Arena Size**: 600x450 pixels
 - **Tank Health**: 100 HP (eliminated at 0 HP)
 - **Projectile Damage**: 5 HP per hit
 - **Fire Cooldown**: 0.5 seconds between shots
@@ -38,9 +38,12 @@ Tank Game is a real-time combat simulation where AI-controlled tanks fight in a 
 
 #### Linux (Ubuntu/Debian)
 ```bash
-sudo apt-get update
-sudo apt-get install libsdl3-dev
-sudo dnf install SDL3_image-devel
+sudo apt-get install libsdl3 libsdl3-image
+```
+
+#### Linux (Fedora/Red Hat)
+```bash
+sudo dnf install SDL3 SDL3_image
 ```
 
 #### macOS
@@ -103,7 +106,7 @@ Your AI can control the tank using these commands:
 ```go
 type Commands struct {
     MoveForward  bool  // Accelerate forward
-    MoveBackward bool  // Accelerate backward (50% speed)
+    MoveBackward bool  // Accelerate backward
     TurnLeft     bool  // Turn counterclockwise
     TurnRight    bool  // Turn clockwise
     Fire         bool  // Shoot projectile (if cooldown ready)
