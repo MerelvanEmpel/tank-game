@@ -39,7 +39,7 @@ func spawnTanks(gameState *game.GameState) error {
 	// Reduced width to account for leaderboard strip (200 pixels)
 	arenaWidth := 824.0 // 1024 - 200 (leaderboard width)
 	arenaHeight := 512.0
-	tankRadius := 15.0 // Half of tank size (30x30) - must match collision detection
+	tankRadius := 8.0 // Half of tank size (25x25) - must match collision detection
 
 	i := 0
 	for name, constructor := range allAIs {

@@ -6,7 +6,7 @@ import (
 )
 
 // TankRadius defines the collision radius for tanks (half of tank size)
-const TankRadius = 10.0
+const TankRadius = 8.0
 
 type HealthPopup struct {
 	Position    common.Vector2

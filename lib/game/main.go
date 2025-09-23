@@ -28,6 +28,7 @@ type GameModeState int
 
 const (
 	GameModeGame GameModeState = iota
+	GameModeFading
 	GameModeWin
 )
 
@@ -69,6 +70,10 @@ type Main struct {
 
 	// Win state
 	WinningTank *Tank
+
+	// Fade animation state
+	FadeTimer    float64 // Current fade time
+	FadeDuration float64 // Total fade duration (1 second)
 }
 
 func NewMain() *Main {
@@ -90,6 +95,9 @@ func NewMain() *Main {
 
 		GameState: NewGameState(arenaW, arenaH),
 		GameMap:   NewGameMap(),
+
+		// Initialize fade animation
+		FadeDuration: 1.0, // 1 second fade duration
 	}
 }
 
@@ -252,6 +260,13 @@ func (m *Main) mainLoop() error {
 		switch m.GameMode {
 		case GameModeGame:
 			m.GameState.Update(deltaSeconds)
+		case GameModeFading:
+			// Update fade timer
+			m.FadeTimer += deltaSeconds
+			if m.FadeTimer >= m.FadeDuration {
+				// Fade complete, transition to win screen
+				m.GameMode = GameModeWin
+			}
 		case GameModeWin:
 			// Win screen doesn't need updates, just handle input
 		}
@@ -264,6 +279,18 @@ func (m *Main) mainLoop() error {
 			err = m.RenderManager.Render(m.Renderer)
 			if err != nil {
 				return fmt.Errorf("error while rendering game: %w", err)
+			}
+		case GameModeFading:
+			// Render the game normally first
+			err = m.RenderManager.Render(m.Renderer)
+			if err != nil {
+				return fmt.Errorf("error while rendering game during fade: %w", err)
+			}
+
+			// Apply fade overlay
+			err = m.renderFadeOverlay()
+			if err != nil {
+				return fmt.Errorf("error while rendering fade overlay: %w", err)
 			}
 		case GameModeWin:
 			err = m.renderWinScreen()
@@ -310,9 +337,31 @@ func (m *Main) flip() error {
 }
 
 func (m *Main) onWinCondition(winningTank *Tank) {
-	// Store the winning tank and transition to win mode
+	// Store the winning tank and start fade animation
 	m.WinningTank = winningTank
-	m.GameMode = GameModeWin
+	m.GameMode = GameModeFading
+	m.FadeTimer = 0.0 // Reset fade timer
+}
+
+func (m *Main) renderFadeOverlay() error {
+	// Calculate fade alpha (0 to 255 over fade duration)
+	fadeProgress := m.FadeTimer / m.FadeDuration
+	if fadeProgress > 1.0 {
+		fadeProgress = 1.0
+	}
+
+	alpha := uint8(fadeProgress * 255)
+
+	// Render black overlay with calculated alpha
+	sdl.SetRenderDrawBlendMode(m.Renderer, sdl.BlendModeBlend)
+	sdl.SetRenderDrawColor(m.Renderer, 0, 0, 0, alpha)
+	rect := sdl.FRect{X: 0, Y: 0, W: float32(m.GameState.ActualWindowWidth), H: float32(m.GameState.ActualWindowHeight)}
+	sdl.RenderFillRect(m.Renderer, &rect)
+
+	// Reset blend mode
+	sdl.SetRenderDrawBlendMode(m.Renderer, sdl.BlendModeNone)
+
+	return nil
 }
 
 func (m *Main) renderWinScreen() error {
@@ -320,9 +369,15 @@ func (m *Main) renderWinScreen() error {
 		return nil
 	}
 
-	// Render gray overlay
+	// Render the game normally first (to show the leaderboard)
+	err := m.RenderManager.Render(m.Renderer)
+	if err != nil {
+		return err
+	}
+
+	// Render semi-transparent overlay
 	sdl.SetRenderDrawBlendMode(m.Renderer, sdl.BlendModeBlend)
-	sdl.SetRenderDrawColor(m.Renderer, 128, 128, 128, 200)
+	sdl.SetRenderDrawColor(m.Renderer, 0, 0, 0, 180) // Darker overlay for better text visibility
 	rect := sdl.FRect{X: 0, Y: 0, W: float32(m.GameState.ActualWindowWidth), H: float32(m.GameState.ActualWindowHeight)}
 	sdl.RenderFillRect(m.Renderer, &rect)
 
@@ -335,22 +390,35 @@ func (m *Main) renderWinScreen() error {
 		}
 	}
 
-	// Calculate center position
+	// Calculate center position for winner display
 	centerX := float32(m.GameState.ActualWindowWidth / 2)
 	centerY := float32(m.GameState.ActualWindowHeight / 2)
 
+	// Render "GAME OVER" text at the top
+	baseGameOverScale := 4.0
+	gameOverScaleX := baseGameOverScale * m.GameState.ScaleX
+	gameOverScaleY := baseGameOverScale * m.GameState.ScaleY
+	gameOverText := "GAME OVER"
+	gameOverWidth := float32(len(gameOverText)*6) * float32(gameOverScaleX)
+	gameOverX := centerX - gameOverWidth/2
+	gameOverY := float32(50 * m.GameState.ScaleY)
+	m.renderBitmapTextScaled(gameOverText, gameOverX, gameOverY, 255, 255, 255, 255, gameOverScaleX, gameOverScaleY)
+
 	// Render winning tank at center
-	err := m.renderWinningTank(centerX, centerY)
+	err = m.renderWinningTank(centerX, centerY)
 	if err != nil {
 		return err
 	}
 
 	// Render winner name above the tank
-	nameScale := 3.0
-	textWidth := float32(len(winnerName) * 6 * int(nameScale))
+	baseNameScale := 3.0
+	nameScaleX := baseNameScale * m.GameState.ScaleX
+	nameScaleY := baseNameScale * m.GameState.ScaleY
+	winnerText := fmt.Sprintf("%s WINS!", winnerName)
+	textWidth := float32(len(winnerText)*6) * float32(nameScaleX)
 	textX := centerX - textWidth/2
-	textY := centerY - 80
-	m.renderBitmapTextScaled(winnerName, textX, textY, 255, 255, 255, 255, nameScale, nameScale)
+	textY := centerY - float32(80*m.GameState.ScaleY)
+	m.renderBitmapTextScaled(winnerText, textX, textY, 255, 255, 0, 255, nameScaleX, nameScaleY) // Yellow text
 
 	return nil
 }

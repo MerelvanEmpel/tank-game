@@ -1,6 +1,9 @@
 package game
 
-import "tank-game/lib/common"
+import (
+	"math"
+	"tank-game/lib/common"
+)
 
 // Commands represents the actions an AI can take each frame
 type Commands struct {
@@ -88,10 +91,37 @@ func (aic *AIController) Update(gameState *GameState, deltaTime float64) {
 	}
 
 	for _, tank := range gameState.GetVisibleTanks(aic.Tank) {
-		aiState.VisibleTanks = append(aiState.VisibleTanks, AIOtherTankState{
-			Position: tank.Position,
-			Rotation: tank.Rotation,
-		})
+		// Adjust target position to compensate for barrel offset
+		// Since AI aims from center but fires from barrel end, we need to adjust the target
+		targetCenter := tank.Position
+		shooterCenter := aic.Tank.Position
+
+		// Calculate direction from shooter to target
+		dx := targetCenter.X - shooterCenter.X
+		dy := targetCenter.Y - shooterCenter.Y
+		distance := math.Sqrt(dx*dx + dy*dy)
+
+		if distance > 0 {
+			// Normalize direction vector
+			dirX := dx / distance
+			dirY := dy / distance
+
+			// Move target forward by barrel length to compensate for barrel offset
+			barrelLength := 25.0
+			adjustedTargetX := targetCenter.X + dirX*barrelLength
+			adjustedTargetY := targetCenter.Y + dirY*barrelLength
+
+			aiState.VisibleTanks = append(aiState.VisibleTanks, AIOtherTankState{
+				Position: common.Vector2{X: adjustedTargetX, Y: adjustedTargetY},
+				Rotation: tank.Rotation,
+			})
+		} else {
+			// If tanks are at same position, use original position
+			aiState.VisibleTanks = append(aiState.VisibleTanks, AIOtherTankState{
+				Position: tank.Position,
+				Rotation: tank.Rotation,
+			})
+		}
 	}
 
 	// Let AI decide what to do with the filtered tank list
