@@ -9,7 +9,6 @@ import (
 
 // AdvancedAI implements an improved tank AI with tactical decision-making.
 type AdvancedAI struct {
-	name           string
 	collisionTimer *time.Timer
 	lastPosition   *common.Vector2
 	isStuck        bool
@@ -19,14 +18,7 @@ type AdvancedAI struct {
 
 // NewAdvancedAI creates a new instance of the advanced AI.
 func NewAdvancedAI() *AdvancedAI {
-	return &AdvancedAI{
-		name: "Jasper AI",
-	}
-}
-
-// GetName returns the name of the AI.
-func (ai *AdvancedAI) GetName() string {
-	return ai.name
+	return &AdvancedAI{}
 }
 
 // Initialize is called once at the start of the game.
