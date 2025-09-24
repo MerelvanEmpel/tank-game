@@ -6,7 +6,6 @@ import (
 	"math"
 	"strings"
 	"time"
-	"unsafe"
 
 	"github.com/jupiterrider/purego-sdl3/sdl"
 )
@@ -155,9 +154,6 @@ func (m *Main) Run() error {
 	// Set the map reference in GameState
 	m.GameState.SetGameMap(m.GameMap)
 
-	// Set the hit sound callback
-	m.GameState.HitSoundCallback = m.playHitSound
-
 	// Set the win condition callback
 	m.GameState.WinCallback = m.onWinCondition
 
@@ -169,91 +165,10 @@ func (m *Main) Run() error {
 	m.RenderManager.AddRenderer(NewMapRenderer(m.GameMap, m.GameState))
 	m.RenderManager.AddRenderer(NewGameStateRenderer(m.GameState, m.TankTextures, m.Renderer))
 
-	// Load hit sound
-	err = m.loadHitSound()
-	if err != nil {
-		return fmt.Errorf("failed to load hit sound: %w", err)
-	}
-
-	// Load soundtrack
-	err = m.loadSoundtrack()
-	if err != nil {
-		return fmt.Errorf("failed to load soundtrack: %w", err)
-	}
-
-	// Start playing soundtrack
-	m.playSoundtrack()
-
 	// Run the main loop
 	err = m.mainLoop()
 
 	return err
-}
-
-func (m *Main) loadHitSound() error {
-	var audioBuf *uint8
-	var audioLen uint32
-	spec := sdl.AudioSpec{}
-	if !sdlLoadWAV("assets/sound/hit.wav", &spec, &audioBuf, &audioLen) {
-		return fmt.Errorf("failed to load hit.wav: %s", sdl.GetError())
-	}
-
-	// Create audio stream using SDL 3 API
-	stream := sdlOpenAudioDeviceStream(sdl.AudioDeviceDefaultPlayback, &spec, 0, nil)
-	if stream == nil {
-		return fmt.Errorf("failed to open hit audio device stream: %s", sdl.GetError())
-	}
-
-	// Get the device ID from the stream
-	dev := sdlGetAudioStreamDevice(stream)
-
-	m.HitAudioStream = stream
-	m.HitAudioBuf = unsafe.Slice(audioBuf, audioLen)
-	m.HitAudioDev = dev
-
-	return nil
-}
-
-func (m *Main) loadSoundtrack() error {
-	var audioBuf *uint8
-	var audioLen uint32
-	spec := sdl.AudioSpec{}
-	if !sdlLoadWAV("assets/sound/soundtrack.wav", &spec, &audioBuf, &audioLen) {
-		return fmt.Errorf("failed to load soundtrack.wav: %s", sdl.GetError())
-	}
-
-	// Create audio stream using SDL 3 API
-	stream := sdlOpenAudioDeviceStream(sdl.AudioDeviceDefaultPlayback, &spec, 0, nil)
-	if stream == nil {
-		return fmt.Errorf("failed to open soundtrack audio device stream: %s", sdl.GetError())
-	}
-
-	// Get the device ID from the stream
-	dev := sdlGetAudioStreamDevice(stream)
-
-	m.SoundtrackAudioStream = stream
-	m.SoundtrackAudioBuf = unsafe.Slice(audioBuf, audioLen)
-	m.SoundtrackAudioDev = dev
-
-	return nil
-}
-
-func (m *Main) playHitSound() {
-	if m.HitSoundEnabled && m.HitAudioStream != nil {
-		// Put audio data into the stream
-		sdlPutAudioStreamData(m.HitAudioStream, unsafe.Pointer(&m.HitAudioBuf[0]), len(m.HitAudioBuf))
-		// Resume the audio device to start playback
-		sdlResumeAudioDevice(m.HitAudioDev)
-	}
-}
-
-func (m *Main) playSoundtrack() {
-	if m.SoundtrackEnabled && m.SoundtrackAudioStream != nil {
-		// Put audio data into the stream
-		sdlPutAudioStreamData(m.SoundtrackAudioStream, unsafe.Pointer(&m.SoundtrackAudioBuf[0]), len(m.SoundtrackAudioBuf))
-		// Resume the audio device to start playback
-		sdlResumeAudioDevice(m.SoundtrackAudioDev)
-	}
 }
 
 func (m *Main) mainLoop() error {
