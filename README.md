@@ -33,8 +33,9 @@ Tank Game is a real-time combat simulation where AI-controlled tanks fight in a 
 **SDL3 Library** is required for graphics rendering.
 
 #### Windows
-1. Download `sdl3.dll` from the [SDL3 GitHub releases](https://github.com/libsdl-org/SDL/releases)
-2. Place `sdl3.dll` in the project root directory
+1. Checkout the windows-version branch
+2. Download `sdl3.dll` from the [SDL3 GitHub releases](https://github.com/libsdl-org/SDL/releases)
+3. Place `sdl3.dll` in the project root directory
 
 #### Linux (Ubuntu/Debian)
 ```bash
