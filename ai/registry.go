@@ -20,6 +20,7 @@ func GetAllAIs() map[string]func() game.AI {
 // init registers all AI implementations
 func init() {
 	RegisterAI("example", func() game.AI { return NewExampleAI() })
+	RegisterAI("merel_ai", func() game.AI { return NewMerelAI() })
 	RegisterAI("jasper_ai", func() game.AI { return NewAdvancedAI() })
 	RegisterAI("max_ai", func() game.AI { return NewMaxAI() })
 	RegisterAI("bert_ai", func() game.AI { return NewBertAI() })
